@@ -1,0 +1,984 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+*/
+import React, { useState, useMemo, useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/auth';
+import 'firebase/compat/firestore';
+
+
+// --- FIREBASE CONFIG ---
+// ⚠️ IMPORTANT: Replace with your own Firebase project configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyAhe9axUjl5ia1-y-3-yXyMKO3tVgyTLoI",
+  authDomain: "quinielachampions-b7d3b.firebaseapp.com",
+  projectId: "quinielachampions-b7d3b",
+  storageBucket: "quinielachampions-b7d3b.firebasestorage.app",
+  messagingSenderId: "681746890529",
+  appId: "1:681746890529:web:5be7213b31da9ca485c860"
+};
+
+// Initialize Firebase
+if (!firebase.apps.length) {
+  firebase.initializeApp(firebaseConfig);
+}
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+
+// --- TYPE DEFINITIONS ---
+type JornadaType = "Fase de Liga" | "Play-offs" | "Octavos" | "Quartos" | "Semis" | "Final";
+
+interface UserProfile {
+  id: string; // auth.currentUser.uid
+  email: string;
+  firstName: string;
+  lastName: string;
+  isAdmin: boolean;
+}
+
+interface Match {
+  id: string;
+  teamA: string;
+  teamB: string;
+  result?: { teamA: number; teamB: number };
+}
+
+interface Jornada {
+  id: string;
+  name: string;
+  type: JornadaType;
+  matches: Match[];
+}
+
+interface Prediction {
+  playerId: string;
+  matchId: string;
+  score: { teamA: number; teamB: number };
+}
+
+// Points for exact score
+const POINTS_MAP: Record<JornadaType, number> = {
+  "Fase de Liga": 8,
+  "Play-offs": 20,
+  "Octavos": 30,
+  "Quartos": 40,
+  "Semis": 50,
+  "Final": 75,
+};
+
+// Points for correct outcome (winner/draw)
+const OUTCOME_POINTS_MAP: Record<JornadaType, number> = {
+  "Fase de Liga": 4,
+  "Play-offs": 10,
+  "Octavos": 15,
+  "Quartos": 20,
+  "Semis": 25,
+  "Final": 40,
+};
+
+
+// --- HELPER FUNCTIONS ---
+const getMatchOutcome = (score: { teamA: number; teamB: number }) => {
+    if (score.teamA > score.teamB) return 'WIN_A';
+    if (score.teamB > score.teamA) return 'WIN_B';
+    return 'DRAW';
+};
+
+const calculateScores = (users: UserProfile[], jornadas: Jornada[], predictions: Prediction[]) => {
+  const players = users.filter(u => !u.isAdmin);
+  const scores = players.map(player => {
+    let totalScore = 0;
+    let exactMatches = 0;
+    let outcomeMatches = 0;
+
+    jornadas.forEach(jornada => {
+      jornada.matches.forEach(match => {
+        if (match.result) {
+          const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
+          if (prediction) {
+            if (prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB) {
+              totalScore += POINTS_MAP[jornada.type];
+              exactMatches++;
+            } 
+            else if (getMatchOutcome(prediction.score) === getMatchOutcome(match.result)) {
+                totalScore += OUTCOME_POINTS_MAP[jornada.type];
+                outcomeMatches++;
+            }
+          }
+        }
+      });
+    });
+    return { ...player, name: `${player.firstName} ${player.lastName}`, score: totalScore, exactMatches, outcomeMatches };
+  });
+  return scores.sort((a, b) => b.score - a.score);
+};
+
+const calculateEvolutionData = (users: UserProfile[], jornadas: Jornada[], predictions: Prediction[]) => {
+    const players = users.filter(u => !u.isAdmin);
+    const finishedJornadas = jornadas.filter(j => j.matches.some(m => m.result));
+    
+    const labels = finishedJornadas.map(j => j.name);
+    const datasets = players.map(player => {
+        let cumulativeScore = 0;
+        const data = finishedJornadas.map(jornada => {
+             jornada.matches.forEach(match => {
+                if (match.result) {
+                    const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
+                    if (prediction) {
+                        if (prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB) {
+                            cumulativeScore += POINTS_MAP[jornada.type];
+                        } else if (getMatchOutcome(prediction.score) === getMatchOutcome(match.result)) {
+                            cumulativeScore += OUTCOME_POINTS_MAP[jornada.type];
+                        }
+                    }
+                }
+            });
+            return cumulativeScore;
+        });
+        
+        const cumulativeData = [];
+        let runningTotal = 0;
+        finishedJornadas.forEach((jornada, jornadaIndex) => {
+            let jornadaScore = 0;
+            jornada.matches.forEach(match => {
+                 if (match.result) {
+                    const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
+                    if (prediction) {
+                        if (prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB) {
+                            jornadaScore += POINTS_MAP[jornada.type];
+                        } else if (getMatchOutcome(prediction.score) === getMatchOutcome(match.result)) {
+                            jornadaScore += OUTCOME_POINTS_MAP[jornada.type];
+                        }
+                    }
+                }
+            });
+            runningTotal += jornadaScore;
+            cumulativeData.push(runningTotal);
+        });
+
+        return {
+            label: `${player.firstName} ${player.lastName}`,
+            data: cumulativeData,
+            id: player.id
+        };
+    });
+
+    return { labels, datasets };
+};
+
+// --- COMPONENTS ---
+
+const LoginScreen = ({ onLogin, onRegister }) => {
+    const [isRegisterView, setIsRegisterView] = useState(false);
+    
+    const [loginEmail, setLoginEmail] = useState('');
+    const [loginPassword, setLoginPassword] = useState('');
+
+    const [regFirstName, setRegFirstName] = useState('');
+    const [regLastName, setRegLastName] = useState('');
+    const [regEmail, setRegEmail] = useState('');
+    const [regPassword, setRegPassword] = useState('');
+
+    const handleLoginSubmit = (e) => {
+        e.preventDefault();
+        if (!loginEmail || !loginPassword) {
+            alert('Por favor, introduce email y contraseña.');
+            return;
+        }
+        onLogin(loginEmail, loginPassword);
+    };
+
+    const handleRegisterSubmit = (e) => {
+        e.preventDefault();
+        if (!regFirstName || !regLastName || !regEmail || !regPassword) {
+            alert('Por favor, completa todos los campos.');
+            return;
+        }
+        onRegister({ firstName: regFirstName, lastName: regLastName, email: regEmail, password: regPassword });
+    };
+
+    return (
+        <div className="login-container">
+            <div className="login-box">
+                <h1>{isRegisterView ? 'Crear Cuenta' : 'Quiniela Champions'}</h1>
+                {isRegisterView ? (
+                    <form onSubmit={handleRegisterSubmit} className="login-form">
+                        <input type="text" placeholder="Nombre" value={regFirstName} onChange={e => setRegFirstName(e.target.value)} required />
+                        <input type="text" placeholder="Apellido" value={regLastName} onChange={e => setRegLastName(e.target.value)} required />
+                        <input type="email" placeholder="Email" value={regEmail} onChange={e => setRegEmail(e.target.value)} required />
+                        <input type="password" placeholder="Contraseña" value={regPassword} onChange={e => setRegPassword(e.target.value)} required />
+                        <button type="submit" className="primary">Registrarse</button>
+                    </form>
+                ) : (
+                    <form onSubmit={handleLoginSubmit} className="login-form">
+                        <input type="email" placeholder="Email" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} required />
+                        <input type="password" placeholder="Contraseña" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} required />
+                        <button type="submit" className="primary">Iniciar Sesión</button>
+                    </form>
+                )}
+                <button onClick={() => setIsRegisterView(!isRegisterView)} className="form-toggle">
+                    {isRegisterView ? '¿Ya tienes una cuenta? Inicia sesión' : '¿No tienes cuenta? Regístrate'}
+                </button>
+            </div>
+        </div>
+    );
+};
+
+
+const ProfileView = ({ user, onUpdateProfile, onUpdatePassword }) => {
+    const [firstName, setFirstName] = useState(user.firstName);
+    const [lastName, setLastName] = useState(user.lastName);
+    const [currentPassword, setCurrentPassword] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+
+    const handleProfileSubmit = (e) => {
+        e.preventDefault();
+        if (!firstName || !lastName) {
+            alert('Nombre y apellido no pueden estar vacíos.');
+            return;
+        }
+        onUpdateProfile({ firstName, lastName });
+    };
+
+    const handlePasswordSubmit = (e) => {
+        e.preventDefault();
+        if (!currentPassword || !newPassword || !confirmPassword) {
+            alert('Por favor, rellena todos los campos de contraseña.');
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            alert('Las contraseñas nuevas no coinciden.');
+            return;
+        }
+        onUpdatePassword(currentPassword, newPassword);
+        // Reset fields after attempt
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+    };
+
+    return (
+        <div className="profile-view">
+            <h2>Perfil de Usuario</h2>
+            <div className="profile-section">
+                <h3>Datos Personales</h3>
+                <form onSubmit={handleProfileSubmit}>
+                    <div className="form-group">
+                        <label htmlFor="firstName">Nombre</label>
+                        <input id="firstName" type="text" value={firstName} onChange={e => setFirstName(e.target.value)} />
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="lastName">Apellido</label>
+                        <input id="lastName" type="text" value={lastName} onChange={e => setLastName(e.target.value)} />
+                    </div>
+                    <button type="submit" className="primary">Actualizar Perfil</button>
+                </form>
+            </div>
+             <div className="profile-section">
+                <h3>Cambiar Contraseña</h3>
+                <form onSubmit={handlePasswordSubmit}>
+                     <div className="form-group">
+                        <label htmlFor="currentPassword">Contraseña Actual</label>
+                        <input id="currentPassword" type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
+                    </div>
+                     <div className="form-group">
+                        <label htmlFor="newPassword">Nueva Contraseña</label>
+                        <input id="newPassword" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+                    </div>
+                     <div className="form-group">
+                        <label htmlFor="confirmPassword">Confirmar Nueva Contraseña</label>
+                        <input id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                    </div>
+                    <button type="submit" className="primary">Cambiar Contraseña</button>
+                </form>
+            </div>
+        </div>
+    );
+};
+
+interface MatchCardProps {
+    match: Match;
+    jornadaType: JornadaType;
+    jornadaId: string;
+    loggedInUser: UserProfile;
+    predictions: Prediction[];
+    onPredictionChange: (matchId: string, score: { teamA: number; teamB: number; }) => void;
+    onResultChange: (jornadaId: string, matchId: string, result: { teamA: number; teamB: number; }) => void;
+}
+
+const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, loggedInUser, predictions, onPredictionChange, onResultChange }) => {
+    const isPast = !!match.result;
+    const isAdmin = loggedInUser.isAdmin;
+    
+    const playerPrediction = predictions.find(p => p.playerId === loggedInUser.id && p.matchId === match.id);
+    const [predictionA, setPredictionA] = useState(playerPrediction?.score?.teamA ?? '');
+    const [predictionB, setPredictionB] = useState(playerPrediction?.score?.teamB ?? '');
+    
+    const [resultA, setResultA] = useState(match.result?.teamA ?? '');
+    const [resultB, setResultB] = useState(match.result?.teamB ?? '');
+
+    const handlePrediction = () => {
+        if (predictionA !== '' && predictionB !== '') {
+            onPredictionChange(match.id, { teamA: Number(predictionA), teamB: Number(predictionB) });
+        }
+    };
+    
+    const handleResult = () => {
+        if (resultA !== '' && resultB !== '') {
+            onResultChange(jornadaId, match.id, { teamA: Number(resultA), teamB: Number(resultB) });
+        }
+    };
+
+    let pointsInfo = { points: 0, message: 'Sin acierto' };
+    if (isPast && !isAdmin && playerPrediction) {
+        const isExactMatch = playerPrediction.score.teamA === match.result.teamA && playerPrediction.score.teamB === match.result.teamB;
+        const isOutcomeMatch = getMatchOutcome(playerPrediction.score) === getMatchOutcome(match.result);
+
+        if (isExactMatch) {
+            const points = POINTS_MAP[jornadaType];
+            pointsInfo = { points, message: `+${points} Puntos! (Marcador exacto)` };
+        } else if (isOutcomeMatch) {
+            const points = OUTCOME_POINTS_MAP[jornadaType];
+            pointsInfo = { points, message: `+${points} Puntos! (Ganador/empate acertado)` };
+        }
+    }
+
+
+    return (
+        <div className="match-card">
+            <div className="match-info">
+                <span>{match.teamA}</span>
+                <strong>VS</strong>
+                <span>{match.teamB}</span>
+            </div>
+
+            {isAdmin ? (
+                <div className="match-result">
+                    <input type="number" value={resultA} onChange={e => setResultA(e.target.value)} placeholder="-" min="0" />
+                    <span>-</span>
+                    <input type="number" value={resultB} onChange={e => setResultB(e.target.value)} placeholder="-" min="0" />
+                    <button onClick={handleResult} style={{marginLeft: '1rem'}}>Fijar Resultado</button>
+                </div>
+            ) : (
+                <div className="match-prediction">
+                    <input type="number" value={predictionA} onChange={e => setPredictionA(e.target.value)} placeholder="-" min="0" disabled={isPast} />
+                    <span>-</span>
+                    <input type="number" value={predictionB} onChange={e => setPredictionB(e.target.value)} placeholder="-" min="0" disabled={isPast} />
+                </div>
+            )}
+
+            <div className="match-footer">
+                {!isAdmin && (
+                    isPast ? (
+                        <span className="points" style={{ color: pointsInfo.points > 0 ? 'var(--success-color)' : 'var(--text-secondary)' }}>
+                           Resultado: {match.result.teamA} - {match.result.teamB}. {pointsInfo.message}
+                        </span>
+                    ) : (
+                        <span className="status">Tu predicción: {playerPrediction ? `${playerPrediction.score.teamA} - ${playerPrediction.score.teamB}` : 'Pendiente'}</span>
+                    )
+                )}
+                 {isAdmin && isPast && (
+                     <span className="status">Resultado final: {match.result.teamA} - {match.result.teamB}</span>
+                 )}
+                {!isAdmin && !isPast && <button onClick={handlePrediction} disabled={!predictionA || !predictionB}>Guardar</button>}
+            </div>
+        </div>
+    );
+};
+
+interface JornadaCardProps {
+    jornada: Jornada;
+    loggedInUser: UserProfile;
+    predictions: Prediction[];
+    onPredictionChange: (matchId: string, score: { teamA: number; teamB: number; }) => void;
+    onResultChange: (jornadaId: string, matchId: string, result: { teamA: number; teamB: number; }) => void;
+}
+
+const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, predictions, onPredictionChange, onResultChange }) => (
+    <div className="jornada-card">
+        <div className="jornada-header">
+            <h3>{jornada.name}</h3>
+            <span className="jornada-type">{jornada.type}</span>
+        </div>
+        <div>
+            {jornada.matches.map(match => (
+                <MatchCard 
+                    key={match.id} 
+                    match={match} 
+                    jornadaType={jornada.type}
+                    jornadaId={jornada.id}
+                    loggedInUser={loggedInUser}
+                    predictions={predictions}
+                    onPredictionChange={onPredictionChange}
+                    onResultChange={onResultChange} 
+                />
+            ))}
+        </div>
+    </div>
+);
+
+
+const Clasificacion = ({ users, loggedInUser, jornadas, predictions }) => {
+    const scores = useMemo(() => calculateScores(users, jornadas, predictions), [users, jornadas, predictions]);
+    
+    const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
+    const [resultsJornadaIndex, setResultsJornadaIndex] = useState(finishedJornadas.length > 0 ? finishedJornadas.length - 1 : -1);
+
+    const players = useMemo(() => users.filter(u => !u.isAdmin), [users]);
+    const currentJornada = resultsJornadaIndex > -1 ? finishedJornadas[resultsJornadaIndex] : null;
+
+    const getPredictionStatus = (prediction, match, jornadaType) => {
+        if (!prediction || !match.result) return { message: '', points: 0, class: '' };
+        
+        const isExactMatch = prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB;
+        if (isExactMatch) {
+            const points = POINTS_MAP[jornadaType];
+            return { message: `+${points} pts`, points, class: 'exact-match' };
+        }
+        
+        const isOutcomeMatch = getMatchOutcome(prediction.score) === getMatchOutcome(match.result);
+        if (isOutcomeMatch) {
+            const points = OUTCOME_POINTS_MAP[jornadaType];
+            return { message: `+${points} pts`, points, class: 'outcome-match' };
+        }
+        
+        return { message: '0 pts', points: 0, class: 'miss' };
+    };
+
+    return (
+        <div className="classification-page">
+            <div className="leaderboard">
+                <h2>Clasificación</h2>
+                {scores.length > 0 ? (
+                    <ol className="leaderboard-list">
+                        {scores.map((player, index) => (
+                            <li key={player.id} className={`leaderboard-item ${player.id === loggedInUser.id ? 'current-user' : ''}`}>
+                                <span className="player-rank">#{index + 1}</span>
+                                <div className="player-name-and-stats">
+                                    <span className="player-name">{player.name} {player.id === loggedInUser.id ? '(Tú)' : ''}</span>
+                                    <div className="player-stats">
+                                        <span>🎯 Resultados exactos: {player.exactMatches}</span>
+                                        <span>⚖️ Ganador/empate: {player.outcomeMatches}</span>
+                                    </div>
+                                </div>
+                                <span className="player-score">{player.score} Pts</span>
+                            </li>
+                        ))}
+                    </ol>
+                ) : (
+                    <p style={{textAlign: 'center', color: 'var(--text-secondary)'}}>Aún no hay jugadores registrados.</p>
+                )}
+            </div>
+
+            {currentJornada && (
+                <div className="results-viewer-container">
+                    <div className="results-header">
+                        <button 
+                            onClick={() => setResultsJornadaIndex(i => i - 1)} 
+                            disabled={resultsJornadaIndex <= 0}>
+                            &lt;
+                        </button>
+                        <h3>Resultados: {currentJornada.name}</h3>
+                        <button 
+                            onClick={() => setResultsJornadaIndex(i => i + 1)} 
+                            disabled={resultsJornadaIndex >= finishedJornadas.length - 1}>
+                            &gt;
+                        </button>
+                    </div>
+                    <div className="results-body">
+                        {currentJornada.matches.map(match => match.result ? (
+                            <div key={match.id} className="results-match-card">
+                                <div className="match-teams">
+                                    <span>{match.teamA}</span>
+                                    <span className="match-final-result">{match.result.teamA} - {match.result.teamB}</span>
+                                    <span>{match.teamB}</span>
+                                </div>
+                                <ul className="predictions-list">
+                                    {players.map(player => {
+                                        const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
+                                        const status = getPredictionStatus(prediction, match, currentJornada.type);
+                                        return (
+                                            <li key={player.id} className={`prediction-item ${status.class}`}>
+                                                <span className="prediction-player-name">{player.firstName}</span>
+                                                <span className="player-prediction">
+                                                    {prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : 'N/P'}
+                                                </span>
+                                                <span className="prediction-points">{status.message}</span>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </div>
+                        ) : null)}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+const ClasificacionChart = ({ users, jornadas, predictions }) => {
+    const chartData = useMemo(() => calculateEvolutionData(users, jornadas, predictions), [users, jornadas, predictions]);
+    const [tooltip, setTooltip] = useState(null);
+
+    const colors = ['#e032ff', '#39e3b1', '#ffc107', '#03a9f4', '#ff5722', '#673ab7'];
+
+    if (chartData.labels.length < 1) {
+        return (
+            <div className="chart-container">
+                <h2>Evolución de la Clasificación</h2>
+                <p>Aún no hay suficientes datos para mostrar el gráfico. Se necesita al menos una jornada con resultados.</p>
+            </div>
+        )
+    }
+
+    const width = 700;
+    const height = 400;
+    const padding = 60;
+    const allScores = chartData.datasets.flatMap(d => d.data);
+    const maxScore = Math.max(...allScores, 0);
+    const yAxisMax = Math.ceil((maxScore + 1) / 25) * 25 || 25;
+
+    const getX = (index) => padding + (index / (chartData.labels.length - 1 || 1)) * (width - padding * 2);
+    const getY = (score) => height - padding - (score / yAxisMax) * (height - padding * 2);
+
+    const handleMouseOver = (e, data) => {
+        setTooltip({ ...data, x: e.clientX, y: e.clientY });
+    };
+
+    const handleMouseOut = () => {
+        setTooltip(null);
+    };
+
+    return (
+        <div className="chart-container">
+            <h2>Evolución de la Clasificación</h2>
+            <div className="chart-legend">
+                {chartData.datasets.map((dataset, i) => (
+                    <div key={dataset.id} className="legend-item">
+                        <span className="legend-color" style={{ backgroundColor: colors[i % colors.length] }}></span>
+                        <span>{dataset.label}</span>
+                    </div>
+                ))}
+            </div>
+            <div className="chart-wrapper">
+                 {tooltip && (
+                    <div className="chart-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
+                        <strong>{tooltip.label}</strong>
+                        <div>Jornada: {tooltip.jornada}</div>
+                        <div>Puntos: {tooltip.score}</div>
+                    </div>
+                )}
+                <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
+                     <title id="chart-title">Gráfico de evolución de puntuaciones</title>
+                    {Array.from({ length: 5 }).map((_, i) => {
+                        const y = height - padding - (i * (height - padding * 2)) / 4;
+                        const score = (i * yAxisMax) / 4;
+                        return (
+                            <g key={i} className="grid-line">
+                                <line x1={padding} y1={y} x2={width - padding} y2={y} />
+                                <text x={padding - 10} y={y + 5} textAnchor="end">{score}</text>
+                            </g>
+                        )
+                    })}
+                     {chartData.labels.map((label, i) => (
+                         <text key={i} x={getX(i)} y={height - padding + 25} textAnchor="middle">{label}</text>
+                     ))}
+                    {chartData.datasets.map((dataset, i) => (
+                        <polyline
+                            key={dataset.id}
+                            fill="none"
+                            stroke={colors[i % colors.length]}
+                            strokeWidth="3"
+                            points={dataset.data.map((score, j) => `${getX(j)},${getY(score)}`).join(' ')}
+                        />
+                    ))}
+                     {chartData.datasets.map((dataset, i) =>
+                        dataset.data.map((score, j) => (
+                            <circle
+                                key={`${dataset.id}-${j}`}
+                                cx={getX(j)}
+                                cy={getY(score)}
+                                r="5"
+                                fill={colors[i % colors.length]}
+                                stroke="var(--secondary-bg)"
+                                strokeWidth="2"
+                                onMouseOver={(e) => handleMouseOver(e, { label: dataset.label, jornada: chartData.labels[j], score: score })}
+                                onMouseOut={handleMouseOut}
+                                style={{ cursor: 'pointer' }}
+                            />
+                        ))
+                    )}
+                </svg>
+            </div>
+        </div>
+    );
+}
+
+const CreateJornadaModal = ({ onClose, onCreate }) => {
+    const [name, setName] = useState('');
+    const [type, setType] = useState<JornadaType>('Fase de Liga');
+    const [matches, setMatches] = useState([{ teamA: '', teamB: '' }]);
+
+    const handleAddMatch = () => {
+        setMatches([...matches, { teamA: '', teamB: '' }]);
+    };
+    
+    const handleMatchChange = (index, field, value) => {
+        const newMatches = [...matches];
+        newMatches[index][field] = value;
+        setMatches(newMatches);
+    };
+
+    const handleSubmit = () => {
+        if (name && matches.every(m => m.teamA && m.teamB)) {
+            onCreate({ name, type, matches });
+            onClose();
+        } else {
+            alert('Por favor, completa todos los campos.');
+        }
+    };
+
+    return (
+        <div className="modal-overlay" onClick={onClose}>
+            <div className="modal-content" onClick={e => e.stopPropagation()}>
+                <div className="modal-header">
+                    <h2>Crear Nueva Jornada</h2>
+                    <button onClick={onClose}>&times;</button>
+                </div>
+                <div className="modal-body">
+                    <div className="form-group">
+                        <label htmlFor="jornadaName">Nombre de la Jornada</label>
+                        <input id="jornadaName" type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Ej: Jornada 3"/>
+                    </div>
+                     <div className="form-group">
+                        <label htmlFor="jornadaType">Tipo de Jornada</label>
+                        <select id="jornadaType" value={type} onChange={e => setType(e.target.value as JornadaType)}>
+                            {Object.keys(POINTS_MAP).map(t => <option key={t} value={t}>{t}</option>)}
+                        </select>
+                    </div>
+                    <div className="form-group">
+                        <label>Partidos</label>
+                        {matches.map((match, index) => (
+                           <div key={index} className="match-inputs">
+                               <input type="text" value={match.teamA} onChange={e => handleMatchChange(index, 'teamA', e.target.value)} placeholder="Equipo A"/>
+                               <span>VS</span>
+                               <input type="text" value={match.teamB} onChange={e => handleMatchChange(index, 'teamB', e.target.value)} placeholder="Equipo B"/>
+                           </div>
+                        ))}
+                        <button onClick={handleAddMatch}>+ Añadir Partido</button>
+                    </div>
+                </div>
+                <div className="modal-footer">
+                    <button onClick={onClose}>Cancelar</button>
+                    <button onClick={handleSubmit} className="primary">Crear Jornada</button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const RulesView = () => {
+    return (
+        <div className="rules-view">
+            <h2>Reglas del Juego</h2>
+            <div className="rules-section">
+                <h3>Sistema de Puntuación</h3>
+                <p>Los puntos se otorgan al final de cada partido según la precisión de tu predicción. Hay dos formas de sumar puntos:</p>
+                <ul>
+                    <li><strong>Acierto de Marcador Exacto:</strong> Adivinas el resultado exacto del partido.</li>
+                    <li><strong>Acierto de Ganador/Empate:</strong> No aciertas el marcador exacto, pero sí predices correctamente qué equipo gana, o si el partido termina en empate.</li>
+                </ul>
+                <p>La cantidad de puntos varía según la importancia de la jornada:</p>
+            </div>
+            <div className="rules-section">
+                <h3>Tabla de Puntos</h3>
+                <table className="rules-table">
+                    <thead>
+                        <tr>
+                            <th>Tipo de Jornada</th>
+                            <th>Puntos por Marcador Exacto</th>
+                            <th>Puntos por Ganador/Empate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {Object.keys(POINTS_MAP).map(jornadaType => (
+                            <tr key={jornadaType}>
+                                <td>{jornadaType}</td>
+                                <td>{POINTS_MAP[jornadaType as JornadaType]}</td>
+                                <td>{OUTCOME_POINTS_MAP[jornadaType as JornadaType]}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+             <div className="rules-section">
+                <h3>Notas Adicionales</h3>
+                <ul>
+                    <li>Las predicciones deben guardarse antes de que comience el primer partido de la jornada. Una vez que la jornada está en curso, no se pueden modificar.</li>
+                    <li>El administrador es el único que puede fijar los resultados de los partidos.</li>
+                    <li>La clasificación se actualiza automáticamente una vez que los resultados son fijados.</li>
+                </ul>
+            </div>
+        </div>
+    );
+};
+
+
+const App = () => {
+    const [users, setUsers] = useState<UserProfile[]>([]);
+    const [jornadas, setJornadas] = useState<Jornada[]>([]);
+    const [predictions, setPredictions] = useState<Prediction[]>([]);
+    const [loggedInUser, setLoggedInUser] = useState<UserProfile | null>(null);
+    const [authReady, setAuthReady] = useState(false);
+    
+    const [activeView, setActiveView] = useState('jornadas');
+    const [isModalOpen, setIsModalOpen] = useState(false);
+
+    // Listen to Firebase Auth state
+    useEffect(() => {
+        const unsubscribe = auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                const userDocRef = db.collection('users').doc(user.uid);
+                try {
+                    const docSnap = await userDocRef.get();
+                    if (docSnap.exists) {
+                        setLoggedInUser({ id: user.uid, ...docSnap.data() } as UserProfile);
+                    } else {
+                         console.error("User document not found for UID:", user.uid);
+                         setLoggedInUser(null);
+                    }
+                } catch (error) {
+                    console.error("Error fetching user document:", error);
+                    setLoggedInUser(null);
+                }
+            } else {
+                setLoggedInUser(null);
+            }
+            setAuthReady(true);
+        });
+        return () => unsubscribe();
+    }, []);
+
+    // Listen to Firestore collections
+    useEffect(() => {
+        const unsubUsers = db.collection("users").onSnapshot((snapshot) => {
+            const userList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as UserProfile);
+            setUsers(userList);
+        });
+
+        const unsubJornadas = db.collection("jornadas").onSnapshot((snapshot) => {
+            const jornadaList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Jornada);
+            setJornadas(jornadaList);
+        });
+
+        const unsubPredictions = db.collection("predictions").onSnapshot((snapshot) => {
+            const predictionList = snapshot.docs.map(doc => doc.data() as Prediction);
+            setPredictions(predictionList);
+        });
+
+        return () => {
+            unsubUsers();
+            unsubJornadas();
+            unsubPredictions();
+        };
+    }, []);
+
+
+    const handleLogin = async (email, password) => {
+        try {
+            await auth.signInWithEmailAndPassword(email, password);
+        } catch (error) {
+            console.error("Login failed:", error);
+            alert("Email o contraseña incorrectos.");
+        }
+    };
+
+    const handleRegister = async (newUser) => {
+        try {
+            const usersSnapshot = await db.collection('users').get();
+            const isAdmin = usersSnapshot.empty; // First user to register becomes admin
+
+            const userCredential = await auth.createUserWithEmailAndPassword(newUser.email, newUser.password);
+            const user = userCredential.user;
+
+            if (user) {
+                const userProfile: Omit<UserProfile, 'id'> = {
+                    email: newUser.email,
+                    firstName: newUser.firstName,
+                    lastName: newUser.lastName,
+                    isAdmin: isAdmin,
+                };
+                await db.collection("users").doc(user.uid).set(userProfile);
+                alert('¡Registro completado! Has iniciado sesión.');
+            }
+        } catch (error) {
+             console.error("Registration Error:", error.code);
+             if (error.code === 'auth/email-already-in-use') {
+                 alert('Este email ya está registrado.');
+             } else {
+                 alert('Error al registrar. Por favor, inténtalo de nuevo.');
+             }
+        }
+    };
+
+    const handleLogout = async () => {
+        await auth.signOut();
+    };
+
+    const handleUpdateProfile = async ({ firstName, lastName }) => {
+        if (!loggedInUser) return;
+        const userDocRef = db.collection('users').doc(loggedInUser.id);
+        try {
+            await userDocRef.update({ firstName, lastName });
+            alert('Perfil actualizado con éxito.');
+        } catch (error) {
+            console.error("Error updating profile:", error);
+            alert('No se pudo actualizar el perfil.');
+        }
+    };
+
+    const handleUpdatePassword = async (currentPassword, newPassword) => {
+        const user = auth.currentUser;
+        if (!user || !user.email) return;
+        const credential = firebase.auth.EmailAuthProvider.credential(user.email, currentPassword);
+        try {
+            await user.reauthenticateWithCredential(credential);
+            await user.updatePassword(newPassword);
+            alert('Contraseña actualizada con éxito.');
+        } catch (error) {
+            console.error("Password update failed:", error);
+            alert('Error al cambiar la contraseña. Asegúrate de que la contraseña actual es correcta.');
+        }
+    };
+
+    const handlePredictionChange = async (matchId, score) => {
+        if (!loggedInUser) return;
+        const predictionId = `${loggedInUser.id}_${matchId}`;
+        const prediction: Prediction = { playerId: loggedInUser.id, matchId, score };
+        try {
+            await db.collection("predictions").doc(predictionId).set(prediction);
+        } catch(error) {
+            console.error("Error saving prediction:", error);
+            alert("No se pudo guardar la predicción.");
+        }
+    };
+    
+    const handleResultChange = async (jornadaId, matchId, result) => {
+       const jornadaRef = db.collection('jornadas').doc(jornadaId);
+       const jornadaToUpdate = jornadas.find(j => j.id === jornadaId);
+       if (!jornadaToUpdate) return;
+       
+       const updatedMatches = jornadaToUpdate.matches.map(m => 
+           m.id === matchId ? { ...m, result } : m
+       );
+       
+       try {
+           await jornadaRef.update({ matches: updatedMatches });
+       } catch (error) {
+            console.error("Error updating result: ", error);
+            alert("No se pudo fijar el resultado.");
+       }
+    };
+
+    const handleCreateJornada = async (newJornadaData) => {
+        const newJornada: Omit<Jornada, 'id'> = {
+            name: newJornadaData.name,
+            type: newJornadaData.type,
+            matches: newJornadaData.matches.map((m, i) => ({
+                id: `m${Date.now() + i}`,
+                ...m,
+            }))
+        };
+        try {
+            await db.collection("jornadas").add(newJornada);
+        } catch(error) {
+            console.error("Error creating jornada:", error);
+            alert("No se pudo crear la jornada.");
+        }
+    };
+
+    if (!authReady) {
+        return <div className="loading-container">Cargando...</div>;
+    }
+
+    if (!loggedInUser) {
+        return <LoginScreen onLogin={handleLogin} onRegister={handleRegister} />;
+    }
+
+    const isAdmin = loggedInUser.isAdmin;
+
+    return (
+        <div>
+            <header className="app-header">
+                <div className="header-top">
+                    <h1>Quiniela Champions</h1>
+                    <div className="header-user-info">
+                        <span>Bienvenido, <strong>{loggedInUser.firstName}</strong></span>
+                        <button onClick={handleLogout}>Cerrar Sesión</button>
+                    </div>
+                </div>
+                <nav className="navigation">
+                    <button onClick={() => setActiveView('jornadas')} className={activeView === 'jornadas' ? 'active' : ''}>Jornadas</button>
+                    <button onClick={() => setActiveView('clasificacion')} className={activeView === 'clasificacion' ? 'active' : ''}>Clasificación</button>
+                    <button onClick={() => setActiveView('grafico')} className={activeView === 'grafico' ? 'active' : ''}>Gráfico</button>
+                    <button onClick={() => setActiveView('reglas')} className={activeView === 'reglas' ? 'active' : ''}>Reglas</button>
+                    <button onClick={() => setActiveView('perfil')} className={activeView === 'perfil' ? 'active' : ''}>Perfil</button>
+                </nav>
+            </header>
+
+            <main>
+                {isAdmin && activeView === 'jornadas' && (
+                    <div className="admin-panel">
+                        <button className="primary" onClick={() => setIsModalOpen(true)}>+ Crear Nueva Jornada</button>
+                    </div>
+                )}
+                {isModalOpen && <CreateJornadaModal onClose={() => setIsModalOpen(false)} onCreate={handleCreateJornada}/>}
+                
+                {activeView === 'jornadas' && (
+                    <div>
+                        {jornadas.length > 0 ? (
+                            jornadas.map(jornada => (
+                                <JornadaCard 
+                                    key={jornada.id}
+                                    jornada={jornada}
+                                    loggedInUser={loggedInUser}
+                                    predictions={predictions}
+                                    onPredictionChange={handlePredictionChange}
+                                    onResultChange={handleResultChange}
+                                />
+                            ))
+                        ) : (
+                            <div className="jornada-card" style={{textAlign: 'center'}}>
+                                <p>No hay jornadas creadas. El administrador debe crear una para empezar.</p>
+                            </div>
+                        )}
+                    </div>
+                )}
+                {activeView === 'clasificacion' && (
+                    <Clasificacion users={users} loggedInUser={loggedInUser} jornadas={jornadas} predictions={predictions} />
+                )}
+                 {activeView === 'grafico' && (
+                    <ClasificacionChart users={users} jornadas={jornadas} predictions={predictions} />
+                )}
+                 {activeView === 'reglas' && (
+                    <RulesView />
+                )}
+                 {activeView === 'perfil' && (
+                    <ProfileView user={loggedInUser} onUpdateProfile={handleUpdateProfile} onUpdatePassword={handleUpdatePassword} />
+                )}
+            </main>
+        </div>
+    );
+};
+
+const container = document.getElementById('root');
+if (container) {
+    const root = createRoot(container);
+    root.render(<App />);
+}
