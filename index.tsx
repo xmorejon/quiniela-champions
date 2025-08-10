@@ -51,6 +51,7 @@ interface Jornada {
   name: string;
   type: JornadaType;
   matches: Match[];
+  date: firebase.firestore.Timestamp;
 }
 
 interface Prediction {
@@ -539,6 +540,7 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
 const CreateJornadaModal = ({ onClose, onCreate }) => {
     const [name, setName] = useState('');
     const [type, setType] = useState<JornadaType>('Fase de Liga');
+    const [date, setDate] = useState('');
     const [matches, setMatches] = useState([{ teamA: '', teamB: '' }]);
 
     const handleAddMatch = () => {
@@ -552,8 +554,9 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
     };
 
     const handleSubmit = () => {
-        if (name && matches.every(m => m.teamA && m.teamB)) {
-            onCreate({ name, type, matches });
+        if (name && date && matches.every(m => m.teamA && m.teamB)) {
+            const selectedDate = firebase.firestore.Timestamp.fromDate(new Date(date));
+            onCreate({ name, type, matches, date: selectedDate });
             onClose();
         } else {
             alert('Por favor, completa todos los campos.');
@@ -578,6 +581,10 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
                             {Object.keys(POINTS_MAP).map(t => <option key={t} value={t}>{t}</option>)}
                         </select>
                     </div>
+                     <div className="form-group">
+                        <label htmlFor="jornadaDate">Fecha de la Jornada</label>
+                        <input id="jornadaDate" type="date" value={date} onChange={e => setDate(e.target.value)} required/>
+                    </div>
                     <div className="form-group">
                         <label>Partidos</label>
                         {matches.map((match, index) => (
@@ -597,7 +604,7 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
             </div>
         </div>
     );
-};
+}
 
 const RulesView = () => {
     return (
@@ -751,7 +758,7 @@ const App = () => {
     const upcomingOrCurrentJornadas = useMemo(() => jornadas.filter(j => !j.matches.some(m => m.result)), [jornadas]);
     const [pastJornadaIndex, setPastJornadaIndex] = useState(finishedJornadas.length > 0 ? finishedJornadas.length - 1 : -1);
 
-    // Listen to Firebase Auth state
+    {/* Listen to Firebase Auth state */}
     useEffect(() => {
         const unsubscribe = auth.onAuthStateChanged(async (user) => {
             if (user) {
@@ -776,7 +783,7 @@ const App = () => {
         return () => unsubscribe();
     }, []);
 
-    // Listen to Firestore collections
+    {/* Listen to Firestore collections */}
     useEffect(() => {
         const unsubUsers = db.collection("users").onSnapshot((snapshot) => {
             const userList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as UserProfile);
@@ -784,7 +791,7 @@ const App = () => {
         });
 
         const unsubJornadas = db.collection("jornadas").onSnapshot((snapshot) => {
-            const jornadaList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Jornada);
+            const jornadaList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Jornada).sort((a, b) => a.date.toMillis() - b.date.toMillis());
             setJornadas(jornadaList);
         });
 
@@ -800,7 +807,7 @@ const App = () => {
         };
     }, []);
     
-    // Update pastJornadaIndex when finishedJornadas changes
+    {/* Update pastJornadaIndex when finishedJornadas changes */}
     useEffect(() => {
         setPastJornadaIndex(finishedJornadas.length > 0 ? finishedJornadas.length - 1 : -1);
     }, [finishedJornadas]);
@@ -907,6 +914,7 @@ const App = () => {
         const newJornada: Omit<Jornada, 'id'> = {
             name: newJornadaData.name,
             type: newJornadaData.type,
+            date: newJornadaData.date,
             matches: newJornadaData.matches.map((m, i) => ({
                 id: `m${Date.now() + i}`,
                 ...m,
