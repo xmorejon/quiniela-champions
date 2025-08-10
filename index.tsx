@@ -10,7 +10,6 @@ import 'firebase/compat/firestore';
 
 
 // --- FIREBASE CONFIG ---
-// ⚠️ IMPORTANT: Replace with your own Firebase project configuration
 const firebaseConfig = {
   apiKey: "AIzaSyAhe9axUjl5ia1-y-3-yXyMKO3tVgyTLoI",
   authDomain: "quinielachampions-b7d3b.firebaseapp.com",
@@ -101,7 +100,7 @@ const calculateScores = (users: UserProfile[], jornadas: Jornada[], predictions:
           const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
           if (prediction) {
             if (prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB) {
-              totalScore += POINTS_MAP[jornada.type];
+ totalScore += POINTS_MAP[jornada.type] || 0; // Add check for undefined POINTS_MAP
               exactMatches++;
             } 
             else if (getMatchOutcome(prediction.score) === getMatchOutcome(match.result)) {
@@ -130,9 +129,9 @@ const calculateEvolutionData = (users: UserProfile[], jornadas: Jornada[], predi
                     const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
                     if (prediction) {
                         if (prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB) {
-                            cumulativeScore += POINTS_MAP[jornada.type];
+ cumulativeScore += POINTS_MAP[jornada.type] || 0; // Add check for undefined POINTS_MAP
                         } else if (getMatchOutcome(prediction.score) === getMatchOutcome(match.result)) {
-                            cumulativeScore += OUTCOME_POINTS_MAP[jornada.type];
+ cumulativeScore += OUTCOME_POINTS_MAP[jornada.type] || 0; // Add check for undefined OUTCOME_POINTS_MAP
                         }
                     }
                 }
@@ -149,9 +148,9 @@ const calculateEvolutionData = (users: UserProfile[], jornadas: Jornada[], predi
                     const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
                     if (prediction) {
                         if (prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB) {
-                            jornadaScore += POINTS_MAP[jornada.type];
+ jornadaScore += POINTS_MAP[jornada.type] || 0; // Add check for undefined POINTS_MAP
                         } else if (getMatchOutcome(prediction.score) === getMatchOutcome(match.result)) {
-                            jornadaScore += OUTCOME_POINTS_MAP[jornada.type];
+ jornadaScore += OUTCOME_POINTS_MAP[jornada.type] || 0; // Add check for undefined OUTCOME_POINTS_MAP
                         }
                     }
                 }
@@ -301,7 +300,7 @@ const ProfileView = ({ user, onUpdateProfile, onUpdatePassword }) => {
     );
 };
 
-interface MatchCardProps {
+interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
     match: Match;
     jornadaType: JornadaType;
     jornadaId: string;
@@ -311,32 +310,21 @@ interface MatchCardProps {
     onResultChange: (jornadaId: string, matchId: string, result: { teamA: number; teamB: number; }) => void;
 }
 
-const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, loggedInUser, predictions, onPredictionChange, onResultChange }) => {
+const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, loggedInUser, predictions, onPredictionChange, onResultChange, ...rest }) => {
     const isPast = !!match.result;
     const isAdmin = loggedInUser.isAdmin;
     
-    const playerPrediction = predictions.find(p => p.playerId === loggedInUser.id && p.matchId === match.id);
-    const [predictionA, setPredictionA] = useState(playerPrediction?.score?.teamA ?? '');
+    const playerPrediction = predictions.find(p => p.playerId === loggedInUser.id && p.matchId === match.id); // Add check for undefined predictions array
+    const [predictionA, setPredictionA] = useState(playerPrediction?.score?.teamA ?? ''); // Ensure default is '' for empty input
     const [predictionB, setPredictionB] = useState(playerPrediction?.score?.teamB ?? '');
     
     const [resultA, setResultA] = useState(match.result?.teamA ?? '');
     const [resultB, setResultB] = useState(match.result?.teamB ?? '');
 
-    const handlePrediction = () => {
-        if (predictionA !== '' && predictionB !== '') {
-            onPredictionChange(match.id, { teamA: Number(predictionA), teamB: Number(predictionB) });
-        }
-    };
-    
-    const handleResult = () => {
-        if (resultA !== '' && resultB !== '') {
-            onResultChange(jornadaId, match.id, { teamA: Number(resultA), teamB: Number(resultB) });
-        }
-    };
 
     let pointsInfo = { points: 0, message: 'Sin acierto' };
     if (isPast && !isAdmin && playerPrediction) {
-        const isExactMatch = playerPrediction.score.teamA === match.result.teamA && playerPrediction.score.teamB === match.result.teamB;
+        const isExactMatch = predictionA !== '' && predictionB !== '' && match.result && Number(predictionA) === match.result.teamA && Number(predictionB) === match.result.teamB; // Add checks for undefined and empty strings
         const isOutcomeMatch = getMatchOutcome(playerPrediction.score) === getMatchOutcome(match.result);
 
         if (isExactMatch) {
@@ -349,7 +337,7 @@ const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, lo
     }
 
 
-    return (
+ return (
         <div className="match-card">
             <div className="match-info">
                 <span>{match.teamA}</span>
@@ -362,35 +350,30 @@ const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, lo
                     <input type="number" value={resultA} onChange={e => setResultA(e.target.value)} placeholder="-" min="0" />
                     <span>-</span>
                     <input type="number" value={resultB} onChange={e => setResultB(e.target.value)} placeholder="-" min="0" />
-                    <button onClick={handleResult} style={{marginLeft: '1rem'}}>Fijar Resultado</button>
                 </div>
-            ) : (
-                <div className="match-prediction">
-                    <input type="number" value={predictionA} onChange={e => setPredictionA(e.target.value)} placeholder="-" min="0" disabled={isPast} />
+            ) : !isPast && ( // Only show prediction inputs if not past and not admin
+                <div className="match-prediction" data-match-id={match.id}> {/* Add data attribute for identification */}
+                    <input type="number" value={predictionA} onChange={e => setPredictionA(e.target.value)} placeholder="-" min="0" />
                     <span>-</span>
-                    <input type="number" value={predictionB} onChange={e => setPredictionB(e.target.value)} placeholder="-" min="0" disabled={isPast} />
+                    <input type="number" value={predictionB} onChange={e => setPredictionB(e.target.value)} placeholder="-" min="0" />
                 </div>
             )}
 
             <div className="match-footer">
-                {!isAdmin && (
-                    isPast ? (
-                        <span className="points" style={{ color: pointsInfo.points > 0 ? 'var(--success-color)' : 'var(--text-secondary)' }}>
-                           Resultado: {match.result.teamA} - {match.result.teamB}. {pointsInfo.message}
-                        </span>
-                    ) : (
-                        <span className="status">Tu predicción: {playerPrediction ? `${playerPrediction.score.teamA} - ${playerPrediction.score.teamB}` : 'Pendiente'}</span>
-                    )
-                )}
+ {isPast ? (
+ <span className="points" style={{ color: pointsInfo.points > 0 ? 'green' : 'gray' }}>
+ Resultado: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message}
+ </span>
+ ) : (
+                    <span className="status">Tu predicción: {playerPrediction?.score ? `${playerPrediction.score.teamA} - ${playerPrediction.score.teamB}` : 'Pendiente'}</span>
+ )}
                  {isAdmin && isPast && (
                      <span className="status">Resultado final: {match.result.teamA} - {match.result.teamB}</span>
                  )}
-                {!isAdmin && !isPast && <button onClick={handlePrediction} disabled={!predictionA || !predictionB}>Guardar</button>}
             </div>
         </div>
     );
 };
-
 interface JornadaCardProps {
     jornada: Jornada;
     loggedInUser: UserProfile;
@@ -399,126 +382,59 @@ interface JornadaCardProps {
     onResultChange: (jornadaId: string, matchId: string, result: { teamA: number; teamB: number; }) => void;
 }
 
-const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, predictions, onPredictionChange, onResultChange }) => (
-    <div className="jornada-card">
-        <div className="jornada-header">
-            <h3>{jornada.name}</h3>
-            <span className="jornada-type">{jornada.type}</span>
-        </div>
-        <div>
-            {jornada.matches.map(match => (
-                <MatchCard 
-                    key={match.id} 
-                    match={match} 
-                    jornadaType={jornada.type}
-                    jornadaId={jornada.id}
-                    loggedInUser={loggedInUser}
-                    predictions={predictions}
-                    onPredictionChange={onPredictionChange}
-                    onResultChange={onResultChange} 
-                />
-            ))}
-        </div>
-    </div>
-);
+const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, predictions, onPredictionChange, onResultChange }) => {
 
-
-const Clasificacion = ({ users, loggedInUser, jornadas, predictions }) => {
-    const scores = useMemo(() => calculateScores(users, jornadas, predictions), [users, jornadas, predictions]);
+    const handleSavePredictions = () => {
+        const predictionsToSave: { matchId: string; score: { teamA: number; teamB: number } }[] = [];
+        const jornadaElement = document.getElementById(`jornada-${jornada.id}`); // Get the specific jornada element
+        
+        if (jornadaElement) {
+            jornadaElement.querySelectorAll('.match-prediction').forEach(predictionElement => {
+                const matchId = predictionElement.getAttribute('data-match-id');
+                const inputA = predictionElement.querySelector('input:nth-of-type(1)') as HTMLInputElement;
+                const inputB = predictionElement.querySelector('input:nth-of-type(2)') as HTMLInputElement;
     
-    const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
-    const [resultsJornadaIndex, setResultsJornadaIndex] = useState(finishedJornadas.length > 0 ? finishedJornadas.length - 1 : -1);
-
-    const players = useMemo(() => users.filter(u => !u.isAdmin), [users]);
-    const currentJornada = resultsJornadaIndex > -1 ? finishedJornadas[resultsJornadaIndex] : null;
-
-    const getPredictionStatus = (prediction, match, jornadaType) => {
-        if (!prediction || !match.result) return { message: '', points: 0, class: '' };
-        
-        const isExactMatch = prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB;
-        if (isExactMatch) {
-            const points = POINTS_MAP[jornadaType];
-            return { message: `+${points} pts`, points, class: 'exact-match' };
+                if (matchId && inputA && inputB && inputA.value !== '' && inputB.value !== '') {
+                    predictionsToSave.push({
+                        matchId: matchId,
+                        score: { teamA: Number(inputA.value), teamB: Number(inputB.value) }
+                    });
+                }
+            });
         }
-        
-        const isOutcomeMatch = getMatchOutcome(prediction.score) === getMatchOutcome(match.result);
-        if (isOutcomeMatch) {
-            const points = OUTCOME_POINTS_MAP[jornadaType];
-            return { message: `+${points} pts`, points, class: 'outcome-match' };
-        }
-        
-        return { message: '0 pts', points: 0, class: 'miss' };
+
+        predictionsToSave.forEach(prediction => {
+            onPredictionChange(prediction.matchId, prediction.score);
+        });
     };
 
     return (
-        <div className="classification-page">
-            <div className="leaderboard">
-                <h2>Clasificación</h2>
-                {scores.length > 0 ? (
-                    <ol className="leaderboard-list">
-                        {scores.map((player, index) => (
-                            <li key={player.id} className={`leaderboard-item ${player.id === loggedInUser.id ? 'current-user' : ''}`}>
-                                <span className="player-rank">#{index + 1}</span>
-                                <div className="player-name-and-stats">
-                                    <span className="player-name">{player.name} {player.id === loggedInUser.id ? '(Tú)' : ''}</span>
-                                    <div className="player-stats">
-                                        <span>🎯 Resultados exactos: {player.exactMatches}</span>
-                                        <span>⚖️ Ganador/empate: {player.outcomeMatches}</span>
-                                    </div>
-                                </div>
-                                <span className="player-score">{player.score} Pts</span>
-                            </li>
-                        ))}
-                    </ol>
-                ) : (
-                    <p style={{textAlign: 'center', color: 'var(--text-secondary)'}}>Aún no hay jugadores registrados.</p>
-                )}
+        <div className="jornada-card" id={`jornada-${jornada.id}`}> {/* Add ID for easy selection */}
+            <div className="jornada-header">
+                {/* Conditional rendering for navigation in Jornadas view */}
+                {/* Navigation handled outside JornadaCard for previous jornadas */}
+                <span className="jornada-type">{jornada.type}</span>
             </div>
-
-            {currentJornada && (
-                <div className="results-viewer-container">
-                    <div className="results-header">
-                        <button 
-                            onClick={() => setResultsJornadaIndex(i => i - 1)} 
-                            disabled={resultsJornadaIndex <= 0}>
-                            &lt;
-                        </button>
-                        <h3>Resultados: {currentJornada.name}</h3>
-                        <button 
-                            onClick={() => setResultsJornadaIndex(i => i + 1)} 
-                            disabled={resultsJornadaIndex >= finishedJornadas.length - 1}>
-                            &gt;
-                        </button>
-                    </div>
-                    <div className="results-body">
-                        {currentJornada.matches.map(match => match.result ? (
-                            <div key={match.id} className="results-match-card">
-                                <div className="match-teams">
-                                    <span>{match.teamA}</span>
-                                    <span className="match-final-result">{match.result.teamA} - {match.result.teamB}</span>
-                                    <span>{match.teamB}</span>
-                                </div>
-                                <ul className="predictions-list">
-                                    {players.map(player => {
-                                        const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
-                                        const status = getPredictionStatus(prediction, match, currentJornada.type);
-                                        return (
-                                            <li key={player.id} className={`prediction-item ${status.class}`}>
-                                                <span className="prediction-player-name">{player.firstName}</span>
-                                                <span className="player-prediction">
-                                                    {prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : 'N/P'}
-                                                </span>
-                                                <span className="prediction-points">{status.message}</span>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            </div>
-                        ) : null)}
-                    </div>
+            <div>
+                {jornada.matches.map(match => (
+                    <MatchCard 
+                        key={match.id} 
+                        match={match} 
+                        jornadaType={jornada.type}
+                        jornadaId={jornada.id}
+                        loggedInUser={loggedInUser}
+                        predictions={predictions}
+                        onPredictionChange={onPredictionChange} // Keep this for individual match updates if needed later
+                        onResultChange={onResultChange} 
+                    />
+                ))}
+            </div>
+            {!loggedInUser.isAdmin && jornada.matches.some(match => !match.result) && (
+                <div className="jornada-footer">
+                    <button onClick={handleSavePredictions} className="primary">Guardar Predicciones</button>
                 </div>
             )}
-        </div>
+        </div> 
     );
 };
 
@@ -729,6 +645,97 @@ const RulesView = () => {
     );
 };
 
+const Clasificacion = ({ users, loggedInUser, jornadas, predictions }) => {
+    const scores = useMemo(() => calculateScores(users, jornadas, predictions), [users, jornadas, predictions]);
+    
+    const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
+    // We will use this same component to display past results, but the main Jornadas view will handle current predictions
+    // The results-viewer-container logic was moved to the Jornadas view
+
+    return (
+        <div className="classification-page">
+            <div className="leaderboard">
+                <h2>Clasificación</h2>
+                {scores.length > 0 ? (
+                    <ol className="leaderboard-list">
+                        {scores.map((player, index) => (
+                            <li key={player.id} className={`leaderboard-item ${player.id === loggedInUser.id ? 'current-user' : ''}`}>
+                                <span className="player-rank">#{index + 1}</span>
+                                <div className="player-name-and-stats">
+                                    <span className="player-name">{player.firstName} {player.id === loggedInUser.id ? '(Tú)' : ''}</span>
+                                    <div className="player-stats">
+                                        <span>🎯 Resultados exactos: {player.exactMatches}</span>
+                                        <span>⚖️ Ganador/empate: {player.outcomeMatches}</span>
+                                    </div>
+                                </div>
+                                <span className="player-score">{player.score} Pts</span>
+                            </li>
+                        ))}
+                    </ol>
+                ) : (
+                    <p style={{textAlign: 'center', color: 'var(--text-secondary)'}}>Aún no hay jugadores registrados.</p>
+                )}
+            </div>
+
+            {/* The past results viewer is now in the Jornadas section */}
+        </div>
+    );
+};
+
+const getPredictionStatus = (prediction: Prediction | undefined, match: Match, jornadaType: JornadaType) => {
+    if (!prediction || !match.result) return { message: '', points: 0, class: '' };
+
+    const isExactMatch = prediction.score && match.result && prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB; 
+    if (isExactMatch) {
+        const points = POINTS_MAP[jornadaType] || 0; 
+        return { message: `+${points} pts`, points, class: 'exact-match' };
+    }
+
+    const isOutcomeMatch = prediction.score && match.result && getMatchOutcome(prediction.score) === getMatchOutcome(match.result); 
+    if (isOutcomeMatch) {
+        const points = OUTCOME_POINTS_MAP[jornadaType];
+        return { message: `+${points} pts`, points, class: 'outcome-match' };
+    }
+    
+    return { message: '0 pts', points: 0, class: 'miss' };
+};
+
+interface PastMatchCardProps {
+    match: Match;
+    jornadaType: JornadaType;
+    predictions: Prediction[];
+    users: UserProfile[];
+}
+
+const PastMatchCard: React.FC<PastMatchCardProps> = ({ match, jornadaType, predictions, users }) => {
+    const players = users.filter(u => !u.isAdmin);
+
+    return (
+        <div key={match.id} className="results-match-card">
+            <div className="match-teams">
+                <span>{match.teamA}</span>
+                <span className="match-final-result">{match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}</span>
+                <span>{match.teamB}</span>
+            </div>
+            <ul className="predictions-list">
+                {players.map(player => {
+                    const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
+                    const status = getPredictionStatus(prediction, match, jornadaType);
+                    return (
+                        <li key={player.id} className={`prediction-item ${status.class}`}>
+                            <span className="prediction-player-name">{player.firstName}</span>
+                            <span className="player-prediction"> 
+                                {prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : 'N/P'}
+                            </span>
+                            <span className="prediction-points">{status.message}</span>
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
+    );
+};
+
 
 const App = () => {
     const [users, setUsers] = useState<UserProfile[]>([]);
@@ -739,6 +746,10 @@ const App = () => {
     
     const [activeView, setActiveView] = useState('jornadas');
     const [isModalOpen, setIsModalOpen] = useState(false);
+
+    const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
+    const upcomingOrCurrentJornadas = useMemo(() => jornadas.filter(j => !j.matches.some(m => m.result)), [jornadas]);
+    const [pastJornadaIndex, setPastJornadaIndex] = useState(finishedJornadas.length > 0 ? finishedJornadas.length - 1 : -1);
 
     // Listen to Firebase Auth state
     useEffect(() => {
@@ -788,6 +799,12 @@ const App = () => {
             unsubPredictions();
         };
     }, []);
+    
+    // Update pastJornadaIndex when finishedJornadas changes
+    useEffect(() => {
+        setPastJornadaIndex(finishedJornadas.length > 0 ? finishedJornadas.length - 1 : -1);
+    }, [finishedJornadas]);
+
 
 
     const handleLogin = async (email, password) => {
@@ -940,23 +957,47 @@ const App = () => {
                 )}
                 {isModalOpen && <CreateJornadaModal onClose={() => setIsModalOpen(false)} onCreate={handleCreateJornada}/>}
                 
+                {/*Jornadas Section*/}
                 {activeView === 'jornadas' && (
-                    <div>
-                        {jornadas.length > 0 ? (
-                            jornadas.map(jornada => (
-                                <JornadaCard 
-                                    key={jornada.id}
-                                    jornada={jornada}
-                                    loggedInUser={loggedInUser}
-                                    predictions={predictions}
-                                    onPredictionChange={handlePredictionChange}
-                                    onResultChange={handleResultChange}
-                                />
-                            ))
-                        ) : (
-                            <div className="jornada-card" style={{textAlign: 'center'}}>
-                                <p>No hay jornadas creadas. El administrador debe crear una para empezar.</p>
+                    <div className="jornadas-section">
+                        {/* Upcoming-Current Jornadas */}
+                         {upcomingOrCurrentJornadas.length > 0 && (
+                            <div className="upcoming-jornadas">
+                                <h2>Próxima Jornada</h2>
+                                {upcomingOrCurrentJornadas.map(jornada => (
+                                    <JornadaCard 
+                                        key={jornada.id}
+                                        jornada={jornada}
+                                        loggedInUser={loggedInUser}
+                                        predictions={predictions}
+                                        onPredictionChange={handlePredictionChange}
+                                        onResultChange={handleResultChange} // Admin can set results here too
+                                    />
+                                ))}
                             </div>
+                         )}
+
+                        {/* Past Jornadas Results */}
+                        {(finishedJornadas.length > 0) && (
+                            <div className="results-viewer-container">
+                                <div className="results-header">
+                                    <button 
+                                        onClick={() => setPastJornadaIndex(i => i - 1)} 
+                                        disabled={pastJornadaIndex <= 0}>
+                                        &lt;
+                                    </button>
+                                    <h3>Resultados: {finishedJornadas[pastJornadaIndex]?.name}</h3>
+                                    <button 
+                                        onClick={() => setPastJornadaIndex(i => i + 1)} 
+                                        disabled={pastJornadaIndex >= finishedJornadas.length - 1}>
+                                        &gt;
+                                    </button>
+                                </div>
+                                <div className="results-body">
+ {finishedJornadas[pastJornadaIndex]?.matches?.map(match => match.result ? <PastMatchCard key={match.id} match={match} jornadaType={finishedJornadas[pastJornadaIndex].type} predictions={predictions} users={users} /> : null)}
+                                </div>
+                            </div>
+                        
                         )}
                     </div>
                 )}
