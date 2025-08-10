@@ -339,24 +339,35 @@ const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, lo
 
 
  return (
-        <div className="match-card">
+        <div className="match-card" data-match-id={match.id}> {/* Add data attribute for identification */}
             <div className="match-info">
                 <span>{match.teamA}</span>
                 <strong>VS</strong>
                 <span>{match.teamB}</span>
             </div>
 
-            {isAdmin ? (
-                <div className="match-result">
-                    <input type="number" value={resultA} onChange={e => setResultA(e.target.value)} placeholder="-" min="0" />
-                    <span>-</span>
-                    <input type="number" value={resultB} onChange={e => setResultB(e.target.value)} placeholder="-" min="0" />
-                </div>
-            ) : !isPast && ( // Only show prediction inputs if not past and not admin
+            {!isPast ? (
+                <>
+                {/* Prediction inputs for everyone on upcoming/current matches */}
                 <div className="match-prediction" data-match-id={match.id}> {/* Add data attribute for identification */}
                     <input type="number" value={predictionA} onChange={e => setPredictionA(e.target.value)} placeholder="-" min="0" />
                     <span>-</span>
                     <input type="number" value={predictionB} onChange={e => setPredictionB(e.target.value)} placeholder="-" min="0" />
+                </div>
+                {/* Result inputs for admins on upcoming/current matches */}
+                {isAdmin && (
+                    <div className="match-result">
+                        <input type="number" value={resultA} onChange={e => setResultA(e.target.value)} placeholder="-" min="0" />
+                        <span>-</span>
+                        <input type="number" value={resultB} onChange={e => setResultB(e.target.value)} placeholder="-" min="0" />
+                    </div>
+                )}
+                </>
+            ) : ( // Display results and prediction status for past matches
+                <div className="match-result">
+ <span className="points" style={{ color: pointsInfo.points > 0 ? 'green' : 'gray' }}>
+ Resultado: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message}
+ </span>
                 </div>
             )}
 
@@ -409,6 +420,33 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, predic
         });
     };
 
+    const handleSaveResults = () => {
+        const resultsToSave: { matchId: string; result: { teamA: number; teamB: number } }[] = [];
+        const jornadaElement = document.getElementById(`jornada-${jornada.id}`);
+
+        if (jornadaElement) {
+            jornadaElement.querySelectorAll('.match-result').forEach(resultElement => {
+                // Find the parent .match-card to get the match ID
+                const matchCardElement = resultElement.closest('.match-card');
+                const matchId = matchCardElement?.getAttribute('data-match-id'); // Use optional chaining and data attribute
+
+                const inputA = resultElement.querySelector('input:nth-of-type(1)') as HTMLInputElement;
+                const inputB = resultElement.querySelector('input:nth-of-type(2)') as HTMLInputElement;
+
+                if (matchId && inputA && inputB && inputA.value !== '' && inputB.value !== '') {
+                    resultsToSave.push({
+                        matchId: matchId,
+                        result: { teamA: Number(inputA.value), teamB: Number(inputB.value) }
+                    });
+                }
+            });
+        }
+
+        resultsToSave.forEach(result => {
+            onResultChange(jornada.id, result.matchId, result.result);
+        });
+    };
+
     return (
         <div className="jornada-card" id={`jornada-${jornada.id}`}> {/* Add ID for easy selection */}
             <div className="jornada-header">
@@ -430,11 +468,17 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, predic
                     />
                 ))}
             </div>
-            {!loggedInUser.isAdmin && jornada.matches.some(match => !match.result) && (
+            {jornada.matches.some(match => !match.result) && (
                 <div className="jornada-footer">
                     <button onClick={handleSavePredictions} className="primary">Guardar Predicciones</button>
                 </div>
+            )}            
+            {loggedInUser.isAdmin && jornada.matches.some(match => !match.result) && (
+                <div className="jornada-footer">
+                    <button onClick={handleSaveResults} className="primary">Guardar Resultados</button>
+                </div>
             )}
+
         </div> 
     );
 };
