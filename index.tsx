@@ -89,7 +89,7 @@ const getMatchOutcome = (score: { teamA: number; teamB: number }) => {
 };
 
 const calculateScores = (users: UserProfile[], jornadas: Jornada[], predictions: Prediction[]) => {
-  const players = users.filter(u => !u.isAdmin);
+  const players = users;
   const scores = players.map(player => {
     let totalScore = 0;
     let exactMatches = 0;
@@ -118,7 +118,7 @@ const calculateScores = (users: UserProfile[], jornadas: Jornada[], predictions:
 };
 
 const calculateEvolutionData = (users: UserProfile[], jornadas: Jornada[], predictions: Prediction[]) => {
-    const players = users.filter(u => !u.isAdmin);
+    const players = users;
     const finishedJornadas = jornadas.filter(j => j.matches.some(m => m.result));
     
     const labels = finishedJornadas.map(j => j.name);
@@ -778,7 +778,7 @@ interface PastMatchCardProps {
 }
 
 const PastMatchCard: React.FC<PastMatchCardProps> = ({ match, jornadaType, predictions, users }) => {
-    const players = users.filter(u => !u.isAdmin);
+    const players = users;
 
     return (
         <div key={match.id} className="results-match-card">
