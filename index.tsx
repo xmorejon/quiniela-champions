@@ -1046,7 +1046,12 @@ const App = () => {
                                     </button>
                                 </div>
                                 <div className="results-body">
- {finishedJornadas[pastJornadaIndex]?.matches?.map(match => match.result ? <PastMatchCard key={match.id} match={match} jornadaType={finishedJornadas[pastJornadaIndex].type} predictions={predictions} users={users} /> : null)}
+ {finishedJornadas[pastJornadaIndex]?.matches?.map(match => (
+ <PastMatchCard
+ key={match.id}
+ match={match}
+ jornadaType={finishedJornadas[pastJornadaIndex].type} predictions={predictions} users={users} />
+ ))}
                                 </div>
                             </div>
                         
