@@ -442,9 +442,12 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, predic
             });
         }
 
-        resultsToSave.forEach(result => {
-            onResultChange(jornada.id, result.matchId, result.result);
+        // Create updated matches array with new results
+        const updatedMatches = jornada.matches.map(match => {
+            const savedResult = resultsToSave.find(r => r.matchId === match.id);
+            return savedResult ? { ...match, result: savedResult.result } : match;
         });
+        onResultChange(jornada.id, updatedMatches); // Call once with the complete updated matches
     };
 
     return (
@@ -727,8 +730,24 @@ const Clasificacion = ({ users, loggedInUser, jornadas, predictions }) => {
                     <p style={{textAlign: 'center', color: 'var(--text-secondary)'}}>Aún no hay jugadores registrados.</p>
                 )}
             </div>
-
-            {/* The past results viewer is now in the Jornadas section */}
+            
+            <div className="past-jornada-results">
+                <h2>Resultados por Jornada</h2>
+                {finishedJornadas.length > 0 ? (
+                    finishedJornadas.map(jornada => (
+                        <div key={jornada.id} className="jornada-results-block">
+                            <h3>{jornada.name}</h3>
+                            <div className="jornada-matches-results">
+                                {jornada.matches.map(match => (
+                                    <PastMatchCard key={match.id} match={match} jornadaType={jornada.type} predictions={predictions} users={users} />
+                                ))}
+                            </div>
+                        </div>
+                    ))
+                ) : (
+                    <p style={{textAlign: 'center', color: 'var(--text-secondary)'}}>Aún no hay resultados de jornadas anteriores.</p>
+                )}
+            </div>
         </div>
     );
 };
@@ -937,23 +956,17 @@ const App = () => {
         }
     };
     
-    const handleResultChange = async (jornadaId, matchId, result) => {
-       const jornadaRef = db.collection('jornadas').doc(jornadaId);
-       const jornadaToUpdate = jornadas.find(j => j.id === jornadaId);
-       if (!jornadaToUpdate) return;
-       
-       const updatedMatches = jornadaToUpdate.matches.map(m => 
-           m.id === matchId ? { ...m, result } : m
-       );
-       
-       try {
-           await jornadaRef.update({ matches: updatedMatches });
-       } catch (error) {
-            console.error("Error updating result: ", error);
-            alert("No se pudo fijar el resultado.");
-       }
-    };
-
+    const handleResultChange = async (jornadaId, updatedMatches) => {
+        const jornadaRef = db.collection('jornadas').doc(jornadaId);
+ 
+        try {
+            await jornadaRef.update({ matches: updatedMatches });
+        } catch (error) {
+             console.error("Error updating result: ", error);
+             alert("No se pudo fijar el resultado.");
+        }
+     };
+     
     const handleCreateJornada = async (newJornadaData) => {
         const newJornada: Omit<Jornada, 'id'> = {
             name: newJornadaData.name,
