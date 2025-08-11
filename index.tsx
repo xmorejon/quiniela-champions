@@ -335,7 +335,7 @@ const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, lo
             pointsInfo = { points, message: `+${points} Puntos! (Marcador exacto)` };
         } else if (isOutcomeMatch) {
             const points = OUTCOME_POINTS_MAP[jornadaType];
-            pointsInfo = { points, message: `+${points} Puntos! (Ganador/empate acertado)` };
+            pointsInfo = { points, message: `+${points} Puntos! (1X2 acertado)` };
         }
     }
 
@@ -725,7 +725,7 @@ const RulesView = () => {
                 <p>Los puntos se otorgan al final de cada partido según la precisión de tu predicción. Hay dos formas de sumar puntos:</p>
                 <ul>
                     <li><strong>Acierto de Marcador Exacto:</strong> Adivinas el resultado exacto del partido.</li>
-                    <li><strong>Acierto de Ganador/Empate:</strong> No aciertas el marcador exacto, pero sí predices correctamente qué equipo gana, o si el partido termina en empate.</li>
+                    <li><strong>Acierto de 1X2:</strong> No aciertas el marcador exacto, pero sí predices correctamente qué equipo gana, o si el partido termina en empate.</li>
                 </ul>
                 <p>La cantidad de puntos varía según la importancia de la jornada:</p>
             </div>
@@ -736,7 +736,7 @@ const RulesView = () => {
                         <tr>
                             <th>Tipo de Jornada</th>
                             <th>Puntos por Marcador Exacto</th>
-                            <th>Puntos por Ganador/Empate</th>
+                            <th>Puntos por acierto 1X2</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -762,7 +762,7 @@ const RulesView = () => {
     );
 };
 
-const Clasificacion = ({ users, loggedInUser, jornadas, predictions }) => {
+const Clasificacion = ({ users, loggedInUser, jornadas, predictions, pastJornadaIndex, setPastJornadaIndex }) => {
     const scores = useMemo(() => calculateScores(users, jornadas, predictions), [users, jornadas, predictions]);
     
     const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
@@ -782,7 +782,7 @@ const Clasificacion = ({ users, loggedInUser, jornadas, predictions }) => {
                                     <span className="player-name">{player.firstName} {player.id === loggedInUser.id ? '(Tú)' : ''}</span>
                                     <div className="player-stats">
                                         <span>🎯 Resultados exactos: {player.exactMatches}</span>
-                                        <span>⚖️ Ganador/empate: {player.outcomeMatches}</span>
+                                        <span>⚖️ Aciertos 1X2: {player.outcomeMatches}</span>
                                     </div>
                                 </div>
                                 <span className="player-score">{player.score} Pts</span>
@@ -793,24 +793,33 @@ const Clasificacion = ({ users, loggedInUser, jornadas, predictions }) => {
                     <p style={{textAlign: 'center', color: 'var(--text-secondary)'}}>Aún no hay jugadores registrados.</p>
                 )}
             </div>
-            
-            <div className="past-jornada-results">
-                <h2>Resultados por Jornada</h2>
-                {finishedJornadas.length > 0 ? (
-                    finishedJornadas.map(jornada => (
-                        <div key={jornada.id} className="jornada-results-block">
-                            <h3>{jornada.name} - {jornada.date.toDate().toLocaleDateString()}</h3>
-                            <div className="jornada-matches-results">
-                                {jornada.matches.map(match => (
-                                    <PastMatchCard key={match.id} match={match} jornadaType={jornada.type} predictions={predictions} users={users} />
-                                ))}
+            {/* Past Jornadas Results */}
+            {(finishedJornadas.length > 0) && (
+                            <div className="results-viewer-container">
+                                <div className="results-header">
+                                    <button 
+                                        onClick={() => setPastJornadaIndex(i => i - 1)} 
+                                        disabled={pastJornadaIndex <= 0}>
+                                        &lt;
+                                    </button>
+                                    <h3> Resultados: {finishedJornadas[pastJornadaIndex]?.name}</h3>
+                                    <span>{finishedJornadas[pastJornadaIndex]?.date && `${finishedJornadas[pastJornadaIndex]?.date.toDate().toLocaleDateString()}`}</span>
+                                    <button 
+                                        onClick={() => setPastJornadaIndex(i => i + 1)} 
+                                        disabled={pastJornadaIndex >= finishedJornadas.length - 1}>
+                                        &gt;
+                                    </button>
+                                </div>
+                                <div className="results-body">
+                                    {finishedJornadas[pastJornadaIndex]?.matches?.map(match => (
+                                        <PastMatchCard
+                                            key={match.id}
+                                            match={match}
+                                            jornadaType={finishedJornadas[pastJornadaIndex].type} predictions={predictions} users={users} />
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                    ))
-                ) : (
-                    <p style={{textAlign: 'center', color: 'var(--text-secondary)'}}>Aún no hay resultados de jornadas anteriores.</p>
-                )}
-            </div>
+                        )}
         </div>
     );
 };
@@ -1124,6 +1133,7 @@ const App = () => {
                                         users={users}
                                         jornadaType={upcomingOrCurrentJornadas[0].type} />
                                  )}
+                                 <br></br>
                             </div>
                          )}
 
@@ -1144,20 +1154,25 @@ const App = () => {
                                     </button>
                                 </div>
                                 <div className="results-body">
- {finishedJornadas[pastJornadaIndex]?.matches?.map(match => (
- <PastMatchCard
- key={match.id}
- match={match}
- jornadaType={finishedJornadas[pastJornadaIndex].type} predictions={predictions} users={users} />
- ))}
+                                    {finishedJornadas[pastJornadaIndex]?.matches?.map(match => (
+                                        <PastMatchCard
+                                            key={match.id}
+                                            match={match}
+                                            jornadaType={finishedJornadas[pastJornadaIndex].type} predictions={predictions} users={users} />
+                                    ))}
                                 </div>
                             </div>
-                        
                         )}
                     </div>
                 )}
                 {activeView === 'clasificacion' && (
-                    <Clasificacion users={users} loggedInUser={loggedInUser} jornadas={jornadas} predictions={predictions} />
+ <Clasificacion 
+ users={users} 
+ loggedInUser={loggedInUser} 
+ jornadas={jornadas} 
+ predictions={predictions} 
+ pastJornadaIndex={pastJornadaIndex} 
+ setPastJornadaIndex={setPastJornadaIndex} />
                 )}
                  {activeView === 'grafico' && (
                     <ClasificacionChart users={users} jornadas={jornadas} predictions={predictions} />
