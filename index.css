@@ -653,6 +653,36 @@ input, select {
     color: var(--warning-color);
 }
 
+/* User Predictions View */
+.user-predictions-view {
+ background-color: var(--secondary-bg);
+ padding: 1.5rem;
+ border-radius: 12px;
+ margin-top: 1.5rem; /* Add some space above */
+ border: 1px solid var(--border-color);
+}
+
+.user-predictions-view h3 {
+ margin-bottom: 1.5rem;
+ text-align: center;
+ font-size: 1.4rem;
+ color: var(--accent-color);
+}
+
+.user-predictions-block {
+ background-color: var(--card-bg);
+ border: 1px solid var(--border-color);
+ border-radius: 8px;
+ padding: 1rem;
+ margin-bottom: 1rem;
+}
+
+.user-predictions-block h4 {
+ margin-bottom: 1rem;
+ border-bottom: 1px dashed var(--border-color);
+ padding-bottom: 0.5rem;
+}
+
 /* Rules View */
 .rules-view {
     background-color: var(--secondary-bg);

@@ -399,6 +399,14 @@ interface JornadaCardProps {
     onCloseJornada: (jornadaId: string) => void; // Add onCloseJornada prop
 }
 
+interface UserPredictionViewProps {
+    jornada: Jornada;
+    allUserPredictions: Prediction[];
+    users: UserProfile[];
+    jornadaType: JornadaType;
+}
+
+
 const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmin, jornadaPredictions, onPredictionChange, onResultChange, onCloseJornada }) => {
     const isClosed = jornada.isClosed; // Assuming a 'isClosed' field on Jornada
     const handleSavePredictions = () => {
@@ -496,6 +504,45 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmi
             )}
 
         </div> 
+    );
+};
+
+const UserPredictionView: React.FC<UserPredictionViewProps> = ({ jornada, allUserPredictions, users, jornadaType }) => {
+    // Group predictions by user
+    const predictionsByUser = allUserPredictions.reduce((acc, prediction) => {
+        if (!acc[prediction.playerId]) {
+            acc[prediction.playerId] = [];
+        }
+        acc[prediction.playerId].push(prediction);
+        return acc;
+    }, {} as Record<string, Prediction[]>);
+
+    return (
+        <div className="user-predictions-view">
+            <h3>Predicciones de Jugadores</h3>
+            {users.map(user => {
+                const userPredictions = predictionsByUser[user.id] || [];
+                // Only show users who actually made predictions for this jornada
+                if (userPredictions.length === 0) return null; 
+
+                return (
+                    <div key={user.id} className="user-predictions-block">
+                        <h4>{user.firstName} {user.lastName}</h4>
+                        <div className="user-predictions-matches">
+                            {jornada.matches.map(match => {
+                                const prediction = userPredictions.find(p => p.matchId === match.id);
+                                return (
+                                    <div key={match.id} className="user-prediction-item">
+                                        <span>{match.teamA} vs {match.teamB}:</span>
+                                        <span>{prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : 'N/P'}</span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
     );
 };
 
@@ -1066,6 +1113,14 @@ const App = () => {
                                         onResultChange={handleResultChange} // Admin can set results here too
                                     />
                                 ))}
+                                 {/* Display user predictions if jornada is closed and results are not submitted */}
+                                 {upcomingOrCurrentJornadas.length > 0 && upcomingOrCurrentJornadas[0].isClosed && !upcomingOrCurrentJornadas[0].matches.some(m => m.result) && (
+                                    <UserPredictionView 
+                                        jornada={upcomingOrCurrentJornadas[0]} 
+                                        allUserPredictions={predictions} // Pass all predictions, the component will filter
+                                        users={users}
+                                        jornadaType={upcomingOrCurrentJornadas[0].type} />
+                                 )}
                             </div>
                          )}
 
