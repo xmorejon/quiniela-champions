@@ -1147,6 +1147,7 @@ const App = () => {
                                         &lt;
                                     </button>
                                     <h3>Resultados: {finishedJornadas[pastJornadaIndex]?.name}</h3>
+                                    <span>{finishedJornadas[pastJornadaIndex]?.date && `${finishedJornadas[pastJornadaIndex]?.date.toDate().toLocaleDateString()}`}</span>
                                     <button 
                                         onClick={() => setPastJornadaIndex(i => i + 1)} 
                                         disabled={pastJornadaIndex >= finishedJornadas.length - 1}>
