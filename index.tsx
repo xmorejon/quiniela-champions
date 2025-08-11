@@ -52,6 +52,7 @@ interface Jornada {
   type: JornadaType;
   matches: Match[];
   date: firebase.firestore.Timestamp;
+  isClosed?: boolean; // Add isClosed property
 }
 
 interface Prediction {
@@ -306,13 +307,14 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
     jornadaType: JornadaType;
     jornadaId: string;
     loggedInUser: UserProfile;
-    predictions: Prediction[];
     onPredictionChange: (matchId: string, score: { teamA: number; teamB: number; }) => void;
     onResultChange: (jornadaId: string, matchId: string, result: { teamA: number; teamB: number; }) => void;
 }
-
+// Remove isAdmin and onResultChange as props here, they are not used within MatchCard itself.
 const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, loggedInUser, predictions, onPredictionChange, onResultChange, ...rest }) => {
     const isPast = !!match.result;
+    // Find the parent jornada to check if it's closed
+    const parentJornada = useMemo(() => predictions.find(p => p.matchId === match.id)?.jornada, [predictions, match.id]); // Assuming prediction objects have a jornada reference for now, will adjust later
     const isAdmin = loggedInUser.isAdmin;
     
     const playerPrediction = predictions.find(p => p.playerId === loggedInUser.id && p.matchId === match.id); // Add check for undefined predictions array
@@ -350,9 +352,9 @@ const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, lo
                 <>
                 {/* Prediction inputs for everyone on upcoming/current matches */}
                 <div className="match-prediction" data-match-id={match.id}> {/* Add data attribute for identification */}
-                    <input type="number" value={predictionA} onChange={e => setPredictionA(e.target.value)} placeholder="-" min="0" />
+                    <input type="number" value={predictionA} onChange={e => setPredictionA(e.target.value)} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} />
                     <span>-</span>
-                    <input type="number" value={predictionB} onChange={e => setPredictionB(e.target.value)} placeholder="-" min="0" />
+                    <input type="number" value={predictionB} onChange={e => setPredictionB(e.target.value)} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} />
                 </div>
                 {/* Result inputs for admins on upcoming/current matches */}
                 {isAdmin && (
@@ -389,13 +391,16 @@ const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, lo
 interface JornadaCardProps {
     jornada: Jornada;
     loggedInUser: UserProfile;
+    jornadaPredictions: Prediction[]; // Predictions specifically for this jornada
+    isAdmin: boolean; // Add isAdmin prop
     predictions: Prediction[];
     onPredictionChange: (matchId: string, score: { teamA: number; teamB: number; }) => void;
     onResultChange: (jornadaId: string, matchId: string, result: { teamA: number; teamB: number; }) => void;
+    onCloseJornada: (jornadaId: string) => void; // Add onCloseJornada prop
 }
 
-const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, predictions, onPredictionChange, onResultChange }) => {
-
+const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmin, jornadaPredictions, onPredictionChange, onResultChange, onCloseJornada }) => {
+    const isClosed = jornada.isClosed; // Assuming a 'isClosed' field on Jornada
     const handleSavePredictions = () => {
         const predictionsToSave: { matchId: string; score: { teamA: number; teamB: number } }[] = [];
         const jornadaElement = document.getElementById(`jornada-${jornada.id}`); // Get the specific jornada element
@@ -450,13 +455,21 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, predic
         onResultChange(jornada.id, updatedMatches); // Call once with the complete updated matches
     };
 
+    const handleCloseClick = () => {
+        onCloseJornada(jornada.id);
+    };
+
     return (
         <div className="jornada-card" id={`jornada-${jornada.id}`}> {/* Add ID for easy selection */}
             <div className="jornada-header">
+                <h2>{jornada.name}</h2>
+                <p>{jornada.date.toDate().toLocaleDateString()}</p>
                 {/* Conditional rendering for navigation in Jornadas view */}
-                {/* Navigation handled outside JornadaCard for previous jornadas */}
-                <span className="jornada-type">{jornada.type}</span>
+                {isAdmin && !isClosed && ( // Conditionally render the close button for admin on open jornadas
+                    <button onClick={handleCloseClick}>Close Matchday</button>
+                )}
             </div>
+            {isClosed && <div className="jornada-closed-overlay">Jornada Cerrada</div>} {/* Overlay for closed jornadas */}
             <div>
                 {jornada.matches.map(match => (
                     <MatchCard 
@@ -465,17 +478,17 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, predic
                         jornadaType={jornada.type}
                         jornadaId={jornada.id}
                         loggedInUser={loggedInUser}
-                        predictions={predictions}
+                        predictions={jornadaPredictions} // Pass only relevant predictions
                         onPredictionChange={onPredictionChange} // Keep this for individual match updates if needed later
-                        onResultChange={onResultChange} 
+                        onResultChange={onResultChange}
                     />
                 ))}
             </div>
-            {jornada.matches.some(match => !match.result) && (
+            {!isClosed && ( // Only show save predictions button if not closed
                 <div className="jornada-footer">
                     <button onClick={handleSavePredictions} className="primary">Guardar Predicciones</button>
                 </div>
-            )}            
+            )}
             {loggedInUser.isAdmin && jornada.matches.some(match => !match.result) && (
                 <div className="jornada-footer">
                     <button onClick={handleSaveResults} className="primary">Guardar Resultados</button>
@@ -736,7 +749,7 @@ const Clasificacion = ({ users, loggedInUser, jornadas, predictions }) => {
                 {finishedJornadas.length > 0 ? (
                     finishedJornadas.map(jornada => (
                         <div key={jornada.id} className="jornada-results-block">
-                            <h3>{jornada.name}</h3>
+                            <h3>{jornada.name} - {jornada.date.toDate().toLocaleDateString()}</h3>
                             <div className="jornada-matches-results">
                                 {jornada.matches.map(match => (
                                     <PastMatchCard key={match.id} match={match} jornadaType={jornada.type} predictions={predictions} users={users} />
@@ -851,7 +864,7 @@ const App = () => {
         const unsubUsers = db.collection("users").onSnapshot((snapshot) => {
             const userList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as UserProfile);
             setUsers(userList);
-        });
+ });
 
         const unsubJornadas = db.collection("jornadas").onSnapshot((snapshot) => {
             const jornadaList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Jornada).sort((a, b) => a.date.toMillis() - b.date.toMillis());
@@ -966,6 +979,17 @@ const App = () => {
              alert("No se pudo fijar el resultado.");
         }
      };
+
+    const handleCloseJornada = async (jornadaId: string) => {
+        const jornadaRef = db.collection('jornadas').doc(jornadaId);
+        try {
+            await jornadaRef.update({ isClosed: true });
+            alert('Jornada cerrada con éxito. Los jugadores ya no pueden cambiar sus predicciones.');
+        } catch (error) {
+            console.error("Error closing jornada:", error);
+            alert("No se pudo cerrar la jornada.");
+        }
+    };
      
     const handleCreateJornada = async (newJornadaData) => {
         const newJornada: Omit<Jornada, 'id'> = {
@@ -975,7 +999,8 @@ const App = () => {
             matches: newJornadaData.matches.map((m, i) => ({
                 id: `m${Date.now() + i}`,
                 ...m,
-            }))
+            })),
+            isClosed: false, // New jornadas are initially open
         };
         try {
             await db.collection("jornadas").add(newJornada);
@@ -1028,13 +1053,15 @@ const App = () => {
                         {/* Upcoming-Current Jornadas */}
                          {upcomingOrCurrentJornadas.length > 0 && (
                             <div className="upcoming-jornadas">
-                                <h2>Próxima Jornada</h2>
                                 {upcomingOrCurrentJornadas.map(jornada => (
                                     <JornadaCard 
                                         key={jornada.id}
                                         jornada={jornada}
+                                        isAdmin={isAdmin}
                                         loggedInUser={loggedInUser}
-                                        predictions={predictions}
+                                        // Filter predictions for the current jornada and attach the jornada object
+                                        jornadaPredictions={predictions.filter(p => jornada.matches.some(m => m.id === p.matchId)).map(p => ({...p, jornada}))} 
+                                        onCloseJornada={handleCloseJornada}
                                         onPredictionChange={handlePredictionChange}
                                         onResultChange={handleResultChange} // Admin can set results here too
                                     />
