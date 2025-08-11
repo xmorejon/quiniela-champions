@@ -95,6 +95,7 @@ input, select {
   font-size: 1.8rem;
   background: var(--accent-gradient);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -681,6 +682,11 @@ input, select {
  margin-bottom: 1rem;
  border-bottom: 1px dashed var(--border-color);
  padding-bottom: 0.5rem;
+}
+
+.user-prediction-item .tab {
+  display: inline-block;
+  margin-left: 20px;
 }
 
 /* Rules View */

@@ -359,9 +359,11 @@ const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, lo
                 {/* Result inputs for admins on upcoming/current matches */}
                 {isAdmin && (
                     <div className="match-result">
+                        <span>***</span>
                         <input type="number" value={resultA} onChange={e => setResultA(e.target.value)} placeholder="-" min="0" />
                         <span>-</span>
                         <input type="number" value={resultB} onChange={e => setResultB(e.target.value)} placeholder="-" min="0" />
+                        <span>***</span>
                     </div>
                 )}
                 </>
@@ -477,7 +479,7 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmi
                     <button onClick={handleCloseClick}>Close Matchday</button>
                 )}
             </div>
-            {isClosed && <div className="jornada-closed-overlay">Jornada Cerrada</div>} {/* Overlay for closed jornadas */}
+            {isClosed && <div className="jornada-closed-overlay">Jornada cerrada!</div>} {/* Overlay for closed jornadas */}
             <div>
                 {jornada.matches.map(match => (
                     <MatchCard 
@@ -534,6 +536,7 @@ const UserPredictionView: React.FC<UserPredictionViewProps> = ({ jornada, allUse
                                 return (
                                     <div key={match.id} className="user-prediction-item">
                                         <span>{match.teamA} vs {match.teamB}:</span>
+                                        <span className="tab"></span>
                                         <span>{prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : 'N/P'}</span>
                                     </div>
                                 );
