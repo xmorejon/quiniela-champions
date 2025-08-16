@@ -352,15 +352,15 @@ const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, lo
                 <>
                 {/* Prediction inputs for everyone on upcoming/current matches */}
                 <div className="match-prediction" data-match-id={match.id}> {/* Add data attribute for identification */}
-                    <input type="number" value={predictionA} onChange={e => setPredictionA(e.target.value)} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} />
+                    <input type="number" value={predictionA} onChange={e => setPredictionA(parseInt(e.target.value))} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} />
                     <span>-</span>
-                    <input type="number" value={predictionB} onChange={e => setPredictionB(e.target.value)} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} />
+                    <input type="number" value={predictionB} onChange={e => setPredictionB(parseInt(e.target.value))} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} />
                 </div>
                 {/* Result inputs for admins on upcoming/current matches */}
                 {isAdmin && (
                     <div className="match-result">
                         <span>***</span>
-                        <input type="number" value={resultA} onChange={e => setResultA(e.target.value)} placeholder="-" min="0" />
+                        <input type="number" value={resultA} onChange={e => setResultA(parseInt(e.target.value))} placeholder="-" min="0" />
                         <span>-</span>
                         <input type="number" value={resultB} onChange={e => setResultB(e.target.value)} placeholder="-" min="0" />
                         <span>***</span>
@@ -558,7 +558,7 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
     if (chartData.labels.length < 1) {
         return (
             <div className="chart-container">
-                <h2>Evolución de la Clasificación</h2>
+                <h2>Evolución de la clasificación (puntos)</h2>
                 <p>Aún no hay suficientes datos para mostrar el gráfico. Se necesita al menos una jornada con resultados.</p>
             </div>
         )
@@ -647,6 +647,127 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
     );
 }
 
+const PosicionChart = ({ users, jornadas, predictions }) => {
+    const chartData = useMemo(() => {
+        const players = users;
+        const finishedJornadas = jornadas.filter(j => j.matches.some(m => m.result));
+
+        const labels = finishedJornadas.map(j => j.name);
+        const datasets = players.map(player => {
+            const data = finishedJornadas.map(jornada => {
+                const scoresAtJornada = calculateScores(users, jornadas.filter(j => j.date.toMillis() <= jornada.date.toMillis()), predictions);
+                const playerRank = scoresAtJornada.findIndex(p => p.id === player.id);
+                // Use 1-based index for position, or scores.length + 1 if not found (shouldn't happen with current logic)
+                return playerRank !== -1 ? playerRank + 1 : users.length + 1;
+            });
+
+            return {
+                label: `${player.firstName} ${player.lastName}`,
+                data: data,
+                id: player.id
+            };
+        });
+
+        return { labels, datasets };
+    }, [users, jornadas, predictions]);
+
+     const [tooltip, setTooltip] = useState(null);
+
+    const colors = ['#e032ff', '#39e3b1', '#ffc107', '#03a9f4', '#ff5722', '#673ab7'];
+
+    if (chartData.labels.length < 1) {
+        return (
+            <div className="chart-container">
+                <h2>Evolución de la clasificación (posición)</h2>
+                <p>Aún no hay suficientes datos para mostrar el gráfico. Se necesita al menos una jornada con resultados.</p>
+            </div>
+        )
+    }
+
+     const width = 700;
+    const height = 400;
+    const padding = 60;
+    // Y-axis max is the number of players + 1 for some padding/visual separation
+    const yAxisMax = users.length + 1; 
+
+    const getX = (index) => padding + (index / (chartData.labels.length - 1 || 1)) * (width - padding * 2);
+    // Invert Y-axis for position (lower number = higher on chart)
+    const getY = (position) => height - padding - ((yAxisMax - position) / yAxisMax) * (height - padding * 2);
+
+    const handleMouseOver = (e, data) => {
+        setTooltip({ ...data, x: e.clientX, y: e.clientY });
+    };
+
+    const handleMouseOut = () => {
+        setTooltip(null);
+    };
+
+    return (
+        <div className="chart-container">
+            <h2>Evolución de la Posición</h2>
+            <div className="chart-legend">
+                {chartData.datasets.map((dataset, i) => (
+                    <div key={dataset.id} className="legend-item">
+                        <span className="legend-color" style={{ backgroundColor: colors[i % colors.length] }}></span>
+                        <span>{dataset.label}</span>
+                    </div>
+                ))}
+            </div>
+            <div className="chart-wrapper">
+                 {tooltip && (
+                    <div className="chart-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
+                        <strong>{tooltip.label}</strong>
+                        <div>Jornada: {tooltip.jornada}</div>
+                        <div>Posición: {tooltip.position}</div>
+                    </div>
+                )}
+                <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
+                     <title id="chart-title">Gráfico de evolución de posición</title>
+                     {/* Y-axis labels for positions */}
+                    {Array.from({ length: users.length }).map((_, i) => {
+                        const position = i + 1; // 1st, 2nd, 3rd, etc.
+                        const y = getY(position);
+                        return (
+                            <g key={i} className="grid-line">
+                                <line x1={padding} y1={y} x2={width - padding} y2={y} />
+                                <text x={padding - 10} y={y + 5} textAnchor="end">{`${position}º`}</text>
+                            </g>
+                        )
+                    })}
+                     {chartData.labels.map((label, i) => (
+                         <text key={i} x={getX(i)} y={height - padding + 25} textAnchor="middle">{label}</text>
+                     ))}
+                    {chartData.datasets.map((dataset, i) => (
+                        <polyline
+                            key={dataset.id}
+                            fill="none"
+                            stroke={colors[i % colors.length]}
+                            strokeWidth="3"
+                            points={dataset.data.map((position, j) => `${getX(j)},${getY(position)}`).join(' ')}
+                        />
+                    ))}
+                     {chartData.datasets.map((dataset, i) =>
+                        dataset.data.map((position, j) => (
+                            <circle
+                                key={`${dataset.id}-${j}`}
+                                cx={getX(j)}
+                                cy={getY(position)}
+                                r="5"
+                                fill={colors[i % colors.length]}
+                                stroke="var(--secondary-bg)"
+                                strokeWidth="2"
+                                onMouseOver={(e) => handleMouseOver(e, { label: dataset.label, jornada: chartData.labels[j], position: position })}
+                                onMouseOut={handleMouseOut}
+                                style={{ cursor: 'pointer' }}
+                            />
+                        ))
+                    )}
+                </svg>
+            </div>
+        </div>
+    );
+}
+
 const CreateJornadaModal = ({ onClose, onCreate }) => {
     const [name, setName] = useState('');
     const [type, setType] = useState<JornadaType>('Fase de Liga');
@@ -716,7 +837,7 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
     );
 }
 
-const RulesView = () => {
+ const RulesView = () => {
     return (
         <div className="rules-view">
             <h2>Reglas del Juego</h2>
@@ -1176,7 +1297,10 @@ const App = () => {
  setPastJornadaIndex={setPastJornadaIndex} />
                 )}
                  {activeView === 'grafico' && (
+                    <>
                     <ClasificacionChart users={users} jornadas={jornadas} predictions={predictions} />
+                    <PosicionChart users={users} jornadas={jornadas} predictions={predictions} />
+                    </>
                 )}
                  {activeView === 'reglas' && (
                     <RulesView />
