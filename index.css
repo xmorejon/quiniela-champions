@@ -323,6 +323,8 @@ input, select {
   width: 90%;
   max-width: 500px;
   border: 1px solid var(--border-color);
+ overflow-y: auto; /* Add scrollbar for vertical overflow */
+ max-height: 90vh; /* Limit maximum height to prevent exceeding screen size */
 }
 
 .modal-header {
