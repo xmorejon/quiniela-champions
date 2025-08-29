@@ -2,11 +2,14 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
 */
+import { t, translations } from '/home/user/quiniela-champions/lib/data.ts';
 import React, { useState, useMemo, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
+import { AppProvider } from './src/app-context';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/auth';
 import 'firebase/compat/firestore';
+import { LanguageProvider, useLanguage } from '/home/user/quiniela-champions/src/LanguageContext.tsx';
 
 
 // --- FIREBASE CONFIG ---
@@ -82,7 +85,6 @@ const OUTCOME_POINTS_MAP: Record<JornadaType, number> = {
   "Final": 40,
 };
 
-
 // --- HELPER FUNCTIONS ---
 const getMatchOutcome = (score: { teamA: number; teamB: number }) => {
     if (score.teamA > score.teamB) return 'WIN_A';
@@ -103,7 +105,7 @@ const calculateScores = (users: UserProfile[], jornadas: Jornada[], predictions:
           const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
           if (prediction) {
             if (prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB) {
- totalScore += POINTS_MAP[jornada.type] || 0; // Add check for undefined POINTS_MAP
+                totalScore += POINTS_MAP[jornada.type] || 0; // Add check for undefined POINTS_MAP
               exactMatches++;
             } 
             else if (getMatchOutcome(prediction.score) === getMatchOutcome(match.result)) {
@@ -132,9 +134,9 @@ const calculateEvolutionData = (users: UserProfile[], jornadas: Jornada[], predi
                     const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
                     if (prediction) {
                         if (prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB) {
- cumulativeScore += POINTS_MAP[jornada.type] || 0; // Add check for undefined POINTS_MAP
+                            cumulativeScore += POINTS_MAP[jornada.type] || 0; // Add check for undefined POINTS_MAP
                         } else if (getMatchOutcome(prediction.score) === getMatchOutcome(match.result)) {
- cumulativeScore += OUTCOME_POINTS_MAP[jornada.type] || 0; // Add check for undefined OUTCOME_POINTS_MAP
+                            cumulativeScore += OUTCOME_POINTS_MAP[jornada.type] || 0; // Add check for undefined OUTCOME_POINTS_MAP
                         }
                     }
                 }
@@ -151,9 +153,9 @@ const calculateEvolutionData = (users: UserProfile[], jornadas: Jornada[], predi
                     const prediction = predictions.find(p => p.playerId === player.id && p.matchId === match.id);
                     if (prediction) {
                         if (prediction.score.teamA === match.result.teamA && prediction.score.teamB === match.result.teamB) {
- jornadaScore += POINTS_MAP[jornada.type] || 0; // Add check for undefined POINTS_MAP
+                            jornadaScore += POINTS_MAP[jornada.type] || 0; // Add check for undefined POINTS_MAP
                         } else if (getMatchOutcome(prediction.score) === getMatchOutcome(match.result)) {
- jornadaScore += OUTCOME_POINTS_MAP[jornada.type] || 0; // Add check for undefined OUTCOME_POINTS_MAP
+                            jornadaScore += OUTCOME_POINTS_MAP[jornada.type] || 0; // Add check for undefined OUTCOME_POINTS_MAP
                         }
                     }
                 }
@@ -168,18 +170,16 @@ const calculateEvolutionData = (users: UserProfile[], jornadas: Jornada[], predi
             id: player.id
         };
     });
-
     return { labels, datasets };
 };
 
 // --- COMPONENTS ---
 
 const LoginScreen = ({ onLogin, onRegister }) => {
+ 
     const [isRegisterView, setIsRegisterView] = useState(false);
-    
     const [loginEmail, setLoginEmail] = useState('');
     const [loginPassword, setLoginPassword] = useState('');
-
     const [regFirstName, setRegFirstName] = useState('');
     const [regLastName, setRegLastName] = useState('');
     const [regEmail, setRegEmail] = useState('');
@@ -188,16 +188,19 @@ const LoginScreen = ({ onLogin, onRegister }) => {
     const handleLoginSubmit = (e) => {
         e.preventDefault();
         if (!loginEmail || !loginPassword) {
-            alert('Por favor, introduce email y contraseña.');
+            alert('Por favor, introduce tu email y contraseña.');
             return;
         }
         onLogin(loginEmail, loginPassword);
     };
+    
+    const loginTitle = isRegisterView ? 'Crear Cuenta' : 'Quiniela Champions';
+    const toggleButtonText = isRegisterView ? 'Ya tienes cuenta? Iniciar Sesión' : 'No tienes cuenta? Regístrate';
 
     const handleRegisterSubmit = (e) => {
         e.preventDefault();
         if (!regFirstName || !regLastName || !regEmail || !regPassword) {
-            alert('Por favor, completa todos los campos.');
+            alert(t('alerts.fillAllFields'));
             return;
         }
         onRegister({ firstName: regFirstName, lastName: regLastName, email: regEmail, password: regPassword });
@@ -206,7 +209,7 @@ const LoginScreen = ({ onLogin, onRegister }) => {
     return (
         <div className="login-container">
             <div className="login-box">
-                <h1>{isRegisterView ? 'Crear Cuenta' : 'Quiniela Champions'}</h1>
+                <h1>{loginTitle}</h1>
                 {isRegisterView ? (
                     <form onSubmit={handleRegisterSubmit} className="login-form">
                         <input type="text" placeholder="Nombre" value={regFirstName} onChange={e => setRegFirstName(e.target.value)} required />
@@ -223,93 +226,8 @@ const LoginScreen = ({ onLogin, onRegister }) => {
                     </form>
                 )}
                 <button onClick={() => setIsRegisterView(!isRegisterView)} className="form-toggle">
-                    {isRegisterView ? '¿Ya tienes una cuenta? Inicia sesión' : '¿No tienes cuenta? Regístrate'}
+                    {toggleButtonText}
                 </button>
-            </div>
-        </div>
-    );
-};
-
-
-const ProfileView = ({ user, onUpdateProfile, onUpdatePassword }) => {
-    const [firstName, setFirstName] = useState(user.firstName);
-    const [lastName, setLastName] = useState(user.lastName);
-    const [currentPassword, setCurrentPassword] = useState('');
-    const [newPassword, setNewPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
-    // Initialize language state with user's language or default to 'ca'
-    const [selectedLanguage, setSelectedLanguage] = useState(user.language || 'ca'); 
-
-
-    const handleProfileSubmit = (e) => {
-        e.preventDefault();
-        if (!firstName || !lastName) {
-            alert('Nombre y apellido no pueden estar vacíos.');
-            return;
-        }
-        // Include selectedLanguage in the update
-        onUpdateProfile({ firstName, lastName, language: selectedLanguage });
-    };
-
-    const handlePasswordSubmit = (e) => {
-        e.preventDefault();
-        if (!currentPassword || !newPassword || !confirmPassword) {
-            alert('Por favor, rellena todos los campos de contraseña.');
-            return;
-        }
-        if (newPassword !== confirmPassword) {
-            alert('Las contraseñas nuevas no coinciden.');
-            return;
-        }
-        onUpdatePassword(currentPassword, newPassword);
-        // Reset fields after attempt
-        setCurrentPassword('');
-        setNewPassword('');
-        setConfirmPassword('');
-    };
-
-    return (
-        <div className="profile-view">
-            <h2>Perfil de Usuario</h2>
-            <div className="profile-section">
-                <h3>Datos Personales</h3>
-                <form onSubmit={handleProfileSubmit}>
-                    <div className="form-group">
-                        <label htmlFor="firstName">Nombre</label>
-                        <input id="firstName" type="text" value={firstName} onChange={e => setFirstName(e.target.value)} />
-                    </div>
-                    <div className="form-group">
-                        <label htmlFor="lastName">Apellido</label>
-                        <input id="lastName" type="text" value={lastName} onChange={e => setLastName(e.target.value)} />
-                    </div>
-                    <div className="form-group">
-                        <label htmlFor="language">Idioma</label>
-                        <select id="language" value={selectedLanguage} onChange={e => setSelectedLanguage(e.target.value)}>
-                            <option value="ca">Català</option>
-                            <option value="es">Español</option>
-                            <option value="en">English</option>
-                        </select>
-                    </div>
-                    <button type="submit" className="primary">Actualizar Perfil</button>
-                </form>
-            </div>
-             <div className="profile-section">
-                <h3>Cambiar Contraseña</h3>
-                <form onSubmit={handlePasswordSubmit}>
-                     <div className="form-group">
-                        <label htmlFor="currentPassword">Contraseña Actual</label>
-                        <input id="currentPassword" type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
-                    </div>
-                     <div className="form-group">
-                        <label htmlFor="newPassword">Nueva Contraseña</label>
-                        <input id="newPassword" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
-                    </div>
-                     <div className="form-group">
-                        <label htmlFor="confirmPassword">Confirmar Nueva Contraseña</label>
-                        <input id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
-                    </div>
-                    <button type="submit" className="primary">Cambiar Contraseña</button>
-                </form>
             </div>
         </div>
     );
@@ -322,15 +240,14 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
     loggedInUser: UserProfile;
     onPredictionChange: (matchId: string, score: { teamA: number; teamB: number; }) => void;
     onResultChange: (jornadaId: string, matchId: string, result: { teamA: number; teamB: number; }) => void;
-    predictions: Prediction[]; // Add predictions to the interface
+    predictions: Prediction[];
+    isAdmin: boolean;
 }
 
-    const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, loggedInUser, predictions, onPredictionChange, onResultChange, ...rest }) => {
+ const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, loggedInUser, predictions, onPredictionChange, onResultChange, isAdmin, ...rest }) => {
     const isPast = !!match.result;
     // Find the parent jornada to check if it's closed
     const parentJornada = useMemo(() => predictions.find(p => p.matchId === match.id)?.jornada, [predictions, match.id]); // Assuming prediction objects have a jornada reference for now, will adjust later
-    const isAdmin = loggedInUser.isAdmin;
-    
     const playerPrediction = predictions.find(p => p.playerId === loggedInUser.id && p.matchId === match.id); // Add check for undefined predictions array
     const [predictionA, setPredictionA] = useState(playerPrediction?.score?.teamA ?? ''); // Ensure default is '' for empty input
     const [predictionB, setPredictionB] = useState(playerPrediction?.score?.teamB ?? '');
@@ -354,7 +271,7 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
     }
 
 
- return (
+    return (
         <div className="match-card" data-match-id={match.id}> {/* Add data attribute for identification */}
             <div className="match-info">
                 <span>{match.teamA}</span>
@@ -368,7 +285,7 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
                 <div className="match-prediction" data-match-id={match.id}> {/* Add data attribute for identification */}
                     <input type="number" value={predictionA} onChange={e => setPredictionA(parseInt(e.target.value))} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} />
                     <span>-</span>
-                    <input type="number" value={predictionB} onChange={e => setPredictionB(parseInt(e.target.value))} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} />
+                    <input type="number" value={predictionB} onChange={e => setPredictionB(parseInt(e.target.value))} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} /> 
                 </div>
                 {/* Result inputs for admins on upcoming/current matches */}
                 {isAdmin && (
@@ -383,27 +300,28 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
                 </>
             ) : ( // Display results and prediction status for past matches
                 <div className="match-result">
- <span className="points" style={{ color: pointsInfo.points > 0 ? 'green' : 'gray' }}>
- Resultado: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message}
- </span>
+                    <span className="points" style={{ color: pointsInfo.points > 0 ? 'green' : 'gray' }}>
+                    Resultado: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message}
+                    </span>
                 </div>
             )}
 
             <div className="match-footer">
- {isPast ? (
- <span className="points" style={{ color: pointsInfo.points > 0 ? 'green' : 'gray' }}>
- Resultado: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message}
- </span>
- ) : (
+                {isPast ? (
+                    <span className="points" style={{ color: pointsInfo.points > 0 ? 'green' : 'gray' }}>
+                        Resultado: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message} {/* This seems to be a hardcoded string, should be translated */}
+                    </span>
+                ) : (
                     <span className="status">Tu predicción: {playerPrediction?.score ? `${playerPrediction.score.teamA} - ${playerPrediction.score.teamB}` : 'Pendiente'}</span>
- )}
-                 {isAdmin && isPast && (
+                )}
+                {isAdmin && isPast && (
                      <span className="status">Resultado final: {match.result.teamA} - {match.result.teamB}</span>
-                 )}
+                )}
             </div>
         </div>
     );
 };
+
 interface JornadaCardProps {
     jornada: Jornada;
     loggedInUser: UserProfile;
@@ -421,7 +339,6 @@ interface UserPredictionViewProps {
     users: UserProfile[];
     jornadaType: JornadaType;
 }
-
 
 const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmin, jornadaPredictions, onPredictionChange, onResultChange, onCloseJornada }) => {
     const isClosed = jornada.isClosed; // Assuming a 'isClosed' field on Jornada
@@ -505,6 +422,7 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmi
                         predictions={jornadaPredictions} // Pass only relevant predictions
                         onPredictionChange={onPredictionChange} // Keep this for individual match updates if needed later
                         onResultChange={onResultChange}
+                        isAdmin={isAdmin} // Pass isAdmin to MatchCard
                     />
                 ))}
             </div>
@@ -518,7 +436,6 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmi
                     <button onClick={handleSaveResults} className="primary">Guardar Resultados</button>
                 </div>
             )}
-
         </div> 
     );
 };
@@ -659,9 +576,10 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
             </div>
         </div>
     );
-}
+};
 
 const PosicionChart = ({ users, jornadas, predictions }) => {
+    const [tooltip, setTooltip] = useState(null);
     const chartData = useMemo(() => {
         const players = users;
         const finishedJornadas = jornadas.filter(j => j.matches.some(m => m.result));
@@ -685,8 +603,6 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
         return { labels, datasets };
     }, [users, jornadas, predictions]);
 
-     const [tooltip, setTooltip] = useState(null);
-
     const colors = ['#e032ff', '#39e3b1', '#ffc107', '#03a9f4', '#ff5722', '#673ab7'];
 
     if (chartData.labels.length < 1) {
@@ -698,7 +614,7 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
         )
     }
 
-     const width = 700;
+    const width = 700;
     const height = 400;
     const padding = 60;
     // Y-axis max is the number of players + 1 for some padding/visual separation
@@ -780,7 +696,7 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
             </div>
         </div>
     );
-}
+};
 
 const CreateJornadaModal = ({ onClose, onCreate }) => {
     const [name, setName] = useState('');
@@ -813,7 +729,7 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
             <div className="modal-content" onClick={e => e.stopPropagation()}>
                 <div className="modal-header">
                     <h2>Crear Nueva Jornada</h2>
-                    <button onClick={onClose}>&times;</button>
+                    <button onClick={onClose}>{t('modal.closeButton')}</button>
                 </div>
                 <div className="modal-body">
                     <div className="form-group">
@@ -849,25 +765,26 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
             </div>
         </div>
     );
-}
+};
 
- const RulesView = () => {
+const RulesView = () => {
+    
     return (
         <div className="rules-view">
-            <h2>Reglas del Juego</h2>
+            <h2>{t('rules.title')}</h2>
             <div className="rules-section">
-                <h3>Sistema de Puntuación</h3>
-                <p>Los puntos se otorgan al final de cada partido según la precisión de tu predicción. Hay dos formas de sumar puntos:</p>
-                <ul>
-                    <li><strong>Acierto de Marcador Exacto:</strong> Adivinas el resultado exacto del partido.</li>
-                    <li><strong>Acierto de 1X2:</strong> No aciertas el marcador exacto, pero sí predices correctamente qué equipo gana, o si el partido termina en empate.</li>
+                <h3>{t('rules.scoringSystemTitle')}</h3>
+                <p>{t('rules.scoringSystemDescription')}</p>
+                <ul> {/* Use t() without language for these strings */}
+                    <li><strong>{t('rules.exactScoreTitle')}:</strong> {t('rules.exactScoreDescription')}</li>
+                    <li><strong>{t('rules.outcomeTitle')}:</strong> {t('rules.outcomeDescription')}</li>
                 </ul>
-                <p>La cantidad de puntos varía según la importancia de la jornada:</p>
+                <p>{t('rules.pointsVaryDescription')}</p>
             </div>
             <div className="rules-section">
-                <h3>Tabla de Puntos</h3>
+                <h3>{t('rules.pointsTableTitle')}</h3>
                 <table className="rules-table">
-                    <thead>
+                    <thead> {/* Use t() without language for these strings */}
                         <tr>
                             <th>Tipo de Jornada</th>
                             <th>Puntos por Marcador Exacto</th>
@@ -885,12 +802,12 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
                     </tbody>
                 </table>
             </div>
-             <div className="rules-section">
-                <h3>Notas Adicionales</h3>
-                <ul>
-                    <li>Las predicciones deben guardarse antes de que comience el primer partido de la jornada. Una vez que la jornada está en curso, no se pueden modificar.</li>
-                    <li>El administrador es el único que puede fijar los resultados de los partidos.</li>
-                    <li>La clasificación se actualiza automáticamente una vez que los resultados son fijados.</li>
+            <div className="rules-section">
+                <h3>{t('rules.additionalNotesTitle')}</h3>
+                <ul> {/* Use t() without language for these strings */}
+                    <li>{t('rules.predictionDeadline')}</li>
+                    <li>{t('rules.adminResults')}</li>
+                    <li>{t('rules.rankingUpdate')}</li>
                 </ul>
             </div>
         </div>
@@ -898,16 +815,17 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
 };
 
 const Clasificacion = ({ users, loggedInUser, jornadas, predictions, pastJornadaIndex, setPastJornadaIndex }) => {
+    
     const scores = useMemo(() => calculateScores(users, jornadas, predictions), [users, jornadas, predictions]);
     
     const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
     // We will use this same component to display past results, but the main Jornadas view will handle current predictions
-    // The results-viewer-container logic was moved to the Jornadas view
+    // The results-viewer-container logic was moved to the Jornadas view 
 
     return (
         <div className="classification-page">
             <div className="leaderboard">
-                <h2>Clasificación</h2>
+                <h2>{t('clasification.title')}</h2>
                 {scores.length > 0 ? (
                     <ol className="leaderboard-list">
                         {scores.map((player, index) => (
@@ -915,13 +833,13 @@ const Clasificacion = ({ users, loggedInUser, jornadas, predictions, pastJornada
                                 <span className="player-rank">#{index + 1}</span>
                                 <div className="player-name-and-stats">
                                     <span className="player-name">{player.firstName} {player.id === loggedInUser.id ? '(Tú)' : ''}</span>
-                                    <div className="player-stats">
+                                    <div className="player-stats"> 
                                         <span>🎯 Resultados exactos: {player.exactMatches}</span>
                                         <span>⚖️ Aciertos 1X2: {player.outcomeMatches}</span>
                                     </div>
                                 </div>
-                                <span className="player-score">{player.score} Pts</span>
-                            </li>
+                                <span className="player-score">{player.score} {t('clasification.pointsAbbreviation')}</span>
+                            </li> 
                         ))}
                     </ol>
                 ) : (
@@ -930,31 +848,31 @@ const Clasificacion = ({ users, loggedInUser, jornadas, predictions, pastJornada
             </div>
             {/* Past Jornadas Results */}
             {(finishedJornadas.length > 0) && (
-                            <div className="results-viewer-container">
-                                <div className="results-header">
-                                    <button 
-                                        onClick={() => setPastJornadaIndex(i => i - 1)} 
-                                        disabled={pastJornadaIndex <= 0}>
-                                        &lt;
-                                    </button>
-                                    <h3> Resultados: {finishedJornadas[pastJornadaIndex]?.name}</h3>
-                                    <span>{finishedJornadas[pastJornadaIndex]?.date && `${finishedJornadas[pastJornadaIndex]?.date.toDate().toLocaleDateString()}`}</span>
-                                    <button 
-                                        onClick={() => setPastJornadaIndex(i => i + 1)} 
-                                        disabled={pastJornadaIndex >= finishedJornadas.length - 1}>
-                                        &gt;
-                                    </button>
-                                </div>
-                                <div className="results-body">
-                                    {finishedJornadas[pastJornadaIndex]?.matches?.map(match => (
-                                        <PastMatchCard
-                                            key={match.id}
-                                            match={match}
-                                            jornadaType={finishedJornadas[pastJornadaIndex].type} predictions={predictions} users={users} />
-                                    ))}
-                                </div>
-                            </div>
-                        )}
+                <div className="results-viewer-container">
+                    <div className="results-header">
+                        <button 
+                            onClick={() => setPastJornadaIndex(i => i - 1)} 
+                            disabled={pastJornadaIndex <= 0}>
+                            &lt;
+                       </button>
+                        <h3>{t('clasification.results')}: {finishedJornadas[pastJornadaIndex]?.name}</h3>
+                            <span>{finishedJornadas[pastJornadaIndex]?.date && `${finishedJornadas[pastJornadaIndex]?.date.toDate().toLocaleDateString()}`}</span>
+                            <button 
+                                onClick={() => setPastJornadaIndex(i => i + 1)} 
+                                disabled={pastJornadaIndex >= finishedJornadas.length - 1}>
+                                &gt;
+                            </button>
+                    </div>
+                    <div className="results-body">
+                        {finishedJornadas[pastJornadaIndex]?.matches?.map(match => (
+                            <PastMatchCard
+                                key={match.id}
+                                match={match}
+                                jornadaType={finishedJornadas[pastJornadaIndex].type} predictions={predictions} users={users} />
+                            ))}
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
@@ -986,13 +904,13 @@ interface PastMatchCardProps {
 
 const PastMatchCard: React.FC<PastMatchCardProps> = ({ match, jornadaType, predictions, users }) => {
     const players = users;
-
+    
     return (
         <div key={match.id} className="results-match-card">
             <div className="match-teams">
                 <span>{match.teamA}</span>
                 <span className="match-final-result">{match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}</span>
-                <span>{match.teamB}</span>
+                <span>{match.teamB}</span> {/* Remove comment about loggedInUser */}
             </div>
             <ul className="predictions-list">
                 {players.map(player => {
@@ -1000,8 +918,8 @@ const PastMatchCard: React.FC<PastMatchCardProps> = ({ match, jornadaType, predi
                     const status = getPredictionStatus(prediction, match, jornadaType);
                     return (
                         <li key={player.id} className={`prediction-item ${status.class}`}>
-                            <span className="prediction-player-name">{player.firstName}</span>
-                            <span className="player-prediction"> 
+                            <span className="prediction-player-name">{player.firstName}</span> 
+                            <span className="player-prediction"> {/* Remove comment about loggedInUser */}
                                 {prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : 'N/P'}
                             </span>
                             <span className="prediction-points">{status.message}</span>
@@ -1013,20 +931,24 @@ const PastMatchCard: React.FC<PastMatchCardProps> = ({ match, jornadaType, predi
     );
 };
 
-
 const App = () => {
-    const [users, setUsers] = useState<UserProfile[]>([]);
-    const [jornadas, setJornadas] = useState<Jornada[]>([]);
-    const [predictions, setPredictions] = useState<Prediction[]>([]);
     const [loggedInUser, setLoggedInUser] = useState<UserProfile | null>(null);
     const [authReady, setAuthReady] = useState(false);
-    
+    const [users, setUsers] = useState<UserProfile[]>([]);
+
+
+    const [jornadas, setJornadas] = useState<Jornada[]>([]);
+    const [predictions, setPredictions] = useState<Prediction[]>([]);
+
     const [activeView, setActiveView] = useState('jornadas');
     const [isModalOpen, setIsModalOpen] = useState(false);
+    
 
     const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
-    const upcomingOrCurrentJornadas = useMemo(() => jornadas.filter(j => !j.matches.some(m => m.result)), [jornadas]);
     const [pastJornadaIndex, setPastJornadaIndex] = useState(finishedJornadas.length > 0 ? finishedJornadas.length - 1 : -1);
+    const upcomingOrCurrentJornadas = useMemo(() => jornadas.filter(j => !j.matches.some(m => m.result)), [jornadas]);
+    
+    const isAdmin = loggedInUser?.isAdmin || false;
 
     {/* Listen to Firebase Auth state */}
     useEffect(() => {
@@ -1058,7 +980,7 @@ const App = () => {
         const unsubUsers = db.collection("users").onSnapshot((snapshot) => {
             const userList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as UserProfile);
             setUsers(userList);
- });
+        });
 
         const unsubJornadas = db.collection("jornadas").onSnapshot((snapshot) => {
             const jornadaList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Jornada).sort((a, b) => a.date.toMillis() - b.date.toMillis());
@@ -1076,21 +998,27 @@ const App = () => {
             unsubPredictions();
         };
     }, []);
-    
-    {/* Update pastJornadaIndex when finishedJornadas changes */}
+
+    {/* Update language context when loggedInUser changes */}
+    const { setLanguage } = useLanguage();
     useEffect(() => {
-        setPastJornadaIndex(finishedJornadas.length > 0 ? finishedJornadas.length - 1 : -1);
-    }, [finishedJornadas]);
-
-
+        if (loggedInUser) {
+            console.log('Setting language context to:', loggedInUser?.language || 'ca'); // Log the language being set
+            setLanguage(loggedInUser?.language || 'ca'); // Set language from user profile or default
+        }
+    }, [loggedInUser, setLanguage]);
 
     const handleLogin = async (email, password) => {
         try {
             await auth.signInWithEmailAndPassword(email, password);
-        } catch (error) {
+        } catch (error) {            console.error("Login failed:", error);
             console.error("Login failed:", error);
             alert("Email o contraseña incorrectos.");
         }
+    };
+
+    const handleLogout = async () => {
+        await auth.signOut();
     };
 
     const handleRegister = async (newUser) => {
@@ -1107,6 +1035,7 @@ const App = () => {
                     firstName: newUser.firstName,
                     lastName: newUser.lastName,
                     isAdmin: isAdmin,
+                    language: 'ca', // Set default language to Catalan
                 };
                 await db.collection("users").doc(user.uid).set(userProfile);
                 alert('¡Registro completado! Has iniciado sesión.');
@@ -1114,15 +1043,11 @@ const App = () => {
         } catch (error) {
              console.error("Registration Error:", error.code);
              if (error.code === 'auth/email-already-in-use') {
-                 alert('Este email ya está registrado.');
+                alert(t('alerts.emailAlreadyInUse'));
              } else {
-                 alert('Error al registrar. Por favor, inténtalo de nuevo.');
+                alert(t('alerts.registrationError'));
              }
         }
-    };
-
-    const handleLogout = async () => {
-        await auth.signOut();
     };
 
     const handleUpdateProfile = async ({ firstName, lastName, language }) => {
@@ -1132,8 +1057,7 @@ const App = () => {
             await userDocRef.update({ firstName, lastName, language });
             // Update local state after successful Firestore update to trigger re-render
             setLoggedInUser(prevUser => prevUser ? { ...prevUser, firstName, lastName, language } : null);
-            // Show alert after state update
-            alert('Perfil actualizado con éxito.');
+            alert(t('alerts.profileUpdateSuccess'));
         } catch (error) {
             console.error("Error updating profile:", error);
             alert('No se pudo actualizar el perfil.');
@@ -1161,7 +1085,7 @@ const App = () => {
         try {
             await db.collection("predictions").doc(predictionId).set(prediction);
         } catch(error) {
-            console.error("Error saving prediction:", error);
+            console.error('Error saving prediction:', error);
             alert("No se pudo guardar la predicción.");
         }
     };
@@ -1172,22 +1096,21 @@ const App = () => {
         try {
             await jornadaRef.update({ matches: updatedMatches });
         } catch (error) {
-             console.error("Error updating result: ", error);
-             alert("No se pudo fijar el resultado.");
+            console.error('Error updating result: ', error);
+            alert("No se pudo guardar el resultado.");
         }
      };
 
     const handleCloseJornada = async (jornadaId: string) => {
-        const jornadaRef = db.collection('jornadas').doc(jornadaId);
+        const jornadaRef = db.collection('jornadas').doc(jornadaId); {/* Use t() without language for these strings */}
         try {
             await jornadaRef.update({ isClosed: true });
-            alert('Jornada cerrada con éxito. Los jugadores ya no pueden cambiar sus predicciones.');
+            alert('Jornada cerrada con éxito.');
         } catch (error) {
             console.error("Error closing jornada:", error);
-            alert("No se pudo cerrar la jornada.");
-        }
+            alert('No se pudo cerrar la jornada.');
+        } 
     };
-     
     const handleCreateJornada = async (newJornadaData) => {
         const newJornada: Omit<Jornada, 'id'> = {
             name: newJornadaData.name,
@@ -1202,37 +1125,116 @@ const App = () => {
         try {
             await db.collection("jornadas").add(newJornada);
         } catch(error) {
-            console.error("Error creating jornada:", error);
+            console.error('Error creating jornada:', error);
             alert("No se pudo crear la jornada.");
         }
     };
 
+    const ProfileView = ({ user, onUpdateProfile, onUpdatePassword }) => {
+
+        const [firstName, setFirstName] = useState(user.firstName);
+        const [lastName, setLastName] = useState(user.lastName);
+        const [currentPassword, setCurrentPassword] = useState('');
+        const [newPassword, setNewPassword] = useState('');
+        const [confirmPassword, setConfirmPassword] = useState('');
+        const [selectedLanguage, setSelectedLanguage] = useState(user.language || 'ca');
+
+        const handleProfileSubmit = (e) => {
+            e.preventDefault();
+            if (!firstName || !lastName) {
+                alert('Nombre y apellido no pueden estar vacíos.');
+                return;
+            }
+            onUpdateProfile({ firstName, lastName, language: selectedLanguage });
+        };
+
+        const handlePasswordSubmit = (e) => {
+            e.preventDefault();
+            if (!currentPassword || !newPassword || !confirmPassword) {
+                alert('Por favor, rellena todos los campos de contraseña.');
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                alert(t('alerts.newPasswordsMismatch')); // Use t() without language
+                return;
+            }
+            onUpdatePassword(currentPassword, newPassword);
+            // Reset fields after attempt // Use t() without language
+            setCurrentPassword('');
+            setNewPassword('');
+            setConfirmPassword('');
+        };
+    
+    
+        return (
+            <div className="profile-view"> {/* Use t() without language for these strings */}
+                <h2>{t('profile.title')}</h2>
+                <div className="profile-section"> {/* Use t() without language for these strings */}
+                    <h3>{t('profile.personalData')}</h3>
+                    <form onSubmit={handleProfileSubmit}>
+                        <div className="form-group">
+                            <label htmlFor="firstName">Nombre</label>
+                            <input id="firstName" type="text" value={firstName} onChange={e => setFirstName(e.target.value)} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="lastName">Apellido</label>
+                            <input id="lastName" type="text" value={lastName} onChange={e => setLastName(e.target.value)} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="language">Idioma</label>
+                            <select id="language" value={selectedLanguage} onChange={e => setSelectedLanguage(e.target.value)}>
+                                {Object.keys(translations).map(langKey => (
+                                    <option key={langKey} value={langKey}>{translations[langKey].languageName}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <button type="submit" className="primary">{t('profile.updateButton')}</button>
+                    </form>
+                </div>
+                <div className="profile-section">
+                    <h3>Cambiar Contraseña</h3>
+                    <form onSubmit={handlePasswordSubmit}>
+                        <div className="form-group">
+                            <label htmlFor="newPassword">Nueva Contraseña</label>
+                            <input id="newPassword" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Introduce tu nueva contraseña" /> {/* Use t() without language */}
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="confirmPassword">Confirmar Nueva Contraseña</label>
+                            <input id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder={t('profile.confirmPasswordPlaceholder')} />
+                        </div>
+                        <button type="submit" className="primary">{t('profile.changePasswordButton')}</button>
+                    </form>
+                </div>
+            </div>
+        );
+    };
+    
     if (!authReady) {
-        return <div className="loading-container">Cargando...</div>;
+        return <div>Loading...</div>; // Or a loading spinner
     }
 
     if (!loggedInUser) {
-        return <LoginScreen onLogin={handleLogin} onRegister={handleRegister} />;
+        return <LoginScreen onLogin={handleLogin} onRegister={handleRegister} />; // Show login if no user is logged in after auth is ready
     }
-
-    const isAdmin = loggedInUser.isAdmin;
 
     return (
         <div>
             <header className="app-header">
-                <div className="header-top">
-                    <h1>Quiniela Champions</h1>
-                    <div className="header-user-info">
-                        <span>Bienvenido, <strong>{loggedInUser.firstName}</strong></span>
-                        <button onClick={handleLogout}>Cerrar Sesión</button>
-                    </div>
+            <div className="header-top">
+                <h1>{t('app.title')}</h1>
+                <div className="header-user-info">{/* Access loggedInUser to get the language */}
+                    <span>{t('header.welcome')}, <strong>{loggedInUser.firstName}</strong></span>
+                    <button onClick={handleLogout}>Cerrar Sesión</button>
                 </div>
-                <nav className="navigation">
-                    <button onClick={() => setActiveView('jornadas')} className={activeView === 'jornadas' ? 'active' : ''}>Jornadas</button>
-                    <button onClick={() => setActiveView('clasificacion')} className={activeView === 'clasificacion' ? 'active' : ''}>Clasificación</button>
-                    <button onClick={() => setActiveView('grafico')} className={activeView === 'grafico' ? 'active' : ''}>Gráfico</button>
-                    <button onClick={() => setActiveView('reglas')} className={activeView === 'reglas' ? 'active' : ''}>Reglas</button>
-                    <button onClick={() => setActiveView('perfil')} className={activeView === 'perfil' ? 'active' : ''}>Perfil</button>
+            </div>
+            <nav className="navigation">
+
+
+                    <button onClick={() => setActiveView('jornadas')} className={activeView === 'jornadas' ? 'active' : ''}>{t('navigation.jornadas')}</button>
+                    <button onClick={() => setActiveView('clasificacion')} className={activeView === 'clasificacion' ? 'active' : ''}>{t('navigation.clasificacion')}</button>
+                    <button onClick={() => setActiveView('grafico')} className={activeView === 'grafico' ? 'active' : ''}>{t('navigation.grafico')}</button>
+                    <button onClick={() => setActiveView('reglas')} className={activeView === 'reglas' ? 'active' : ''}>{t('navigation.rules')}</button>
+                    <button onClick={() => setActiveView('perfil')} className={activeView === 'perfil' ? 'active' : ''}>{t('navigation.profile')}</button>
                 </nav>
             </header>
 
@@ -1279,7 +1281,7 @@ const App = () => {
                         {(finishedJornadas.length > 0) && (
                             <div className="results-viewer-container">
                                 <div className="results-header">
-                                    <button 
+                                    <button
                                         onClick={() => setPastJornadaIndex(i => i - 1)} 
                                         disabled={pastJornadaIndex <= 0}>
                                         &lt;
@@ -1287,7 +1289,7 @@ const App = () => {
                                     <h3>Resultados: {finishedJornadas[pastJornadaIndex]?.name}</h3>
                                     <span>{finishedJornadas[pastJornadaIndex]?.date && `${finishedJornadas[pastJornadaIndex]?.date.toDate().toLocaleDateString()}`}</span>
                                     <button 
-                                        onClick={() => setPastJornadaIndex(i => i + 1)} 
+                                        onClick={() => setPastJornadaIndex(i => i + 1)}
                                         disabled={pastJornadaIndex >= finishedJornadas.length - 1}>
                                         &gt;
                                     </button>
@@ -1305,21 +1307,21 @@ const App = () => {
                     </div>
                 )}
                 {activeView === 'clasificacion' && (
- <Clasificacion 
- users={users} 
- loggedInUser={loggedInUser} 
- jornadas={jornadas} 
- predictions={predictions} 
- pastJornadaIndex={pastJornadaIndex} 
- setPastJornadaIndex={setPastJornadaIndex} />
+                    <Clasificacion
+                        users={users}
+                        loggedInUser={loggedInUser}
+                        jornadas={jornadas}
+                        predictions={predictions}
+                        pastJornadaIndex={pastJornadaIndex}
+                        setPastJornadaIndex={setPastJornadaIndex} />
                 )}
-                 {activeView === 'grafico' && (
+                {activeView === 'grafico' && (
                     <>
                     <ClasificacionChart users={users} jornadas={jornadas} predictions={predictions} />
                     <PosicionChart users={users} jornadas={jornadas} predictions={predictions} />
                     </>
                 )}
-                 {activeView === 'reglas' && (
+                {activeView === 'reglas' && (
                     <RulesView />
                 )}
                  {activeView === 'perfil' && (
@@ -1328,10 +1330,10 @@ const App = () => {
             </main>
         </div>
     );
-};
+}
 
 const container = document.getElementById('root');
 if (container) {
     const root = createRoot(container);
-    root.render(<App />);
+    root.render(<LanguageProvider><App /></LanguageProvider>);
 }
