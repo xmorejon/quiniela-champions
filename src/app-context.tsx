@@ -68,14 +68,19 @@ export const AppProvider = ({ children }) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
-    const [pastJornadaIndex, setPastJornadaIndex] = useState(finishedJornadas.length > 0 ? finishedJornadas.length - 1 : -1);
+    const [pastJornadaIndex, setPastJornadaIndex] = useState(-1);
+
     const upcomingOrCurrentJornadas = useMemo(() => jornadas.filter(j => !j.matches.some(m => m.result)), [jornadas]);
 
     const isAdmin = loggedInUser?.isAdmin || false;
 
-
     // --- Effects from App component ---
-
+    useEffect(() => {
+        if (finishedJornadas.length > 0) {
+            setPastJornadaIndex(finishedJornadas.length - 1);
+        }
+    }, [finishedJornadas]);
+    
     {/* Listen to Firebase Auth state */}
     useEffect(() => {
         const unsubscribe = firebase.auth().onAuthStateChanged(async (user) => {
@@ -128,7 +133,6 @@ export const AppProvider = ({ children }) => {
     {/* Update language context when loggedInUser changes */}
     useEffect(() => {
         if (loggedInUser) {
-            console.log('Setting language context to:', loggedInUser?.language || 'ca'); // Log the language being set\
             setLanguage(loggedInUser?.language || 'ca'); // Set language from user profile or default\
         }
     }, [loggedInUser, setLanguage]);
