@@ -37,6 +37,7 @@ interface UserProfile {
   firstName: string;
   lastName: string;
   isAdmin: boolean;
+  language?: string; // Add the language field
 }
 
 interface Match {
@@ -236,6 +237,9 @@ const ProfileView = ({ user, onUpdateProfile, onUpdatePassword }) => {
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    // Initialize language state with user's language or default to 'ca'
+    const [selectedLanguage, setSelectedLanguage] = useState(user.language || 'ca'); 
+
 
     const handleProfileSubmit = (e) => {
         e.preventDefault();
@@ -243,7 +247,8 @@ const ProfileView = ({ user, onUpdateProfile, onUpdatePassword }) => {
             alert('Nombre y apellido no pueden estar vacíos.');
             return;
         }
-        onUpdateProfile({ firstName, lastName });
+        // Include selectedLanguage in the update
+        onUpdateProfile({ firstName, lastName, language: selectedLanguage });
     };
 
     const handlePasswordSubmit = (e) => {
@@ -277,6 +282,14 @@ const ProfileView = ({ user, onUpdateProfile, onUpdatePassword }) => {
                         <label htmlFor="lastName">Apellido</label>
                         <input id="lastName" type="text" value={lastName} onChange={e => setLastName(e.target.value)} />
                     </div>
+                    <div className="form-group">
+                        <label htmlFor="language">Idioma</label>
+                        <select id="language" value={selectedLanguage} onChange={e => setSelectedLanguage(e.target.value)}>
+                            <option value="ca">Català</option>
+                            <option value="es">Español</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
                     <button type="submit" className="primary">Actualizar Perfil</button>
                 </form>
             </div>
@@ -309,9 +322,10 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
     loggedInUser: UserProfile;
     onPredictionChange: (matchId: string, score: { teamA: number; teamB: number; }) => void;
     onResultChange: (jornadaId: string, matchId: string, result: { teamA: number; teamB: number; }) => void;
+    predictions: Prediction[]; // Add predictions to the interface
 }
-// Remove isAdmin and onResultChange as props here, they are not used within MatchCard itself.
-const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, loggedInUser, predictions, onPredictionChange, onResultChange, ...rest }) => {
+
+    const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, loggedInUser, predictions, onPredictionChange, onResultChange, ...rest }) => {
     const isPast = !!match.result;
     // Find the parent jornada to check if it's closed
     const parentJornada = useMemo(() => predictions.find(p => p.matchId === match.id)?.jornada, [predictions, match.id]); // Assuming prediction objects have a jornada reference for now, will adjust later
@@ -1021,7 +1035,7 @@ const App = () => {
                 const userDocRef = db.collection('users').doc(user.uid);
                 try {
                     const docSnap = await userDocRef.get();
-                    if (docSnap.exists) {
+                    if (docSnap.exists) {                        
                         setLoggedInUser({ id: user.uid, ...docSnap.data() } as UserProfile);
                     } else {
                          console.error("User document not found for UID:", user.uid);
@@ -1111,11 +1125,14 @@ const App = () => {
         await auth.signOut();
     };
 
-    const handleUpdateProfile = async ({ firstName, lastName }) => {
+    const handleUpdateProfile = async ({ firstName, lastName, language }) => {
         if (!loggedInUser) return;
         const userDocRef = db.collection('users').doc(loggedInUser.id);
         try {
-            await userDocRef.update({ firstName, lastName });
+            await userDocRef.update({ firstName, lastName, language });
+            // Update local state after successful Firestore update to trigger re-render
+            setLoggedInUser(prevUser => prevUser ? { ...prevUser, firstName, lastName, language } : null);
+            // Show alert after state update
             alert('Perfil actualizado con éxito.');
         } catch (error) {
             console.error("Error updating profile:", error);
