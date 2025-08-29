@@ -178,7 +178,7 @@ const calculateEvolutionData = (users: UserProfile[], jornadas: Jornada[], predi
 // --- COMPONENTS ---
 
 const LoginScreen = ({ onLogin, onRegister }) => {
- 
+    const { t } = useAppContext();
     const [isRegisterView, setIsRegisterView] = useState(false);
     const [loginEmail, setLoginEmail] = useState('');
     const [loginPassword, setLoginPassword] = useState('');
@@ -190,14 +190,14 @@ const LoginScreen = ({ onLogin, onRegister }) => {
     const handleLoginSubmit = (e) => {
         e.preventDefault();
         if (!loginEmail || !loginPassword) {
-            alert('Por favor, introduce tu email y contraseña.');
+            alert(t('login_alert_emptyFields'));
             return;
         }
         onLogin(loginEmail, loginPassword);
     };
-    
-    const loginTitle = isRegisterView ? 'Crear Cuenta' : 'Quiniela Champions';
-    const toggleButtonText = isRegisterView ? 'Ya tienes cuenta? Iniciar Sesión' : 'No tienes cuenta? Regístrate';
+
+    const loginTitle = isRegisterView ? t('register_title') : t('app_title');
+    const toggleButtonText = isRegisterView ? t('register_hasAccount') : t('login_noAccount');
 
     const handleRegisterSubmit = (e) => {
         e.preventDefault();
@@ -215,17 +215,17 @@ const LoginScreen = ({ onLogin, onRegister }) => {
                 <h1>{loginTitle}</h1>
                 {isRegisterView ? (
                     <form onSubmit={handleRegisterSubmit} className="login-form">
-                        <input type="text" placeholder="Nombre" value={regFirstName} onChange={e => setRegFirstName(e.target.value)} required />
-                        <input type="text" placeholder="Apellido" value={regLastName} onChange={e => setRegLastName(e.target.value)} required />
-                        <input type="email" placeholder="Email" value={regEmail} onChange={e => setRegEmail(e.target.value)} required />
-                        <input type="password" placeholder="Contraseña" value={regPassword} onChange={e => setRegPassword(e.target.value)} required />
-                        <button type="submit" className="primary">Registrarse</button>
+                        <input type="text" placeholder={t('register_firstName')} value={regFirstName} onChange={e => setRegFirstName(e.target.value)} required />
+                        <input type="text" placeholder={t('register_lastName')} value={regLastName} onChange={e => setRegLastName(e.target.value)} required />
+                        <input type="email" placeholder={t('login_email')} value={regEmail} onChange={e => setRegEmail(e.target.value)} required />
+                        <input type="password" placeholder={t('login_password')} value={regPassword} onChange={e => setRegPassword(e.target.value)} required />
+                        <button type="submit" className="primary">{t('register_button')}</button>
                     </form>
                 ) : (
                     <form onSubmit={handleLoginSubmit} className="login-form">
-                        <input type="email" placeholder="Email" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} required />
-                        <input type="password" placeholder="Contraseña" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} required />
-                        <button type="submit" className="primary">Iniciar Sesión</button>
+                        <input type="email" placeholder={t('login_email')} value={loginEmail} onChange={e => setLoginEmail(e.target.value)} required />
+                        <input type="password" placeholder={t('login_password')} value={loginPassword} onChange={e => setLoginPassword(e.target.value)} required />
+                        <button type="submit" className="primary">{t('login_button')}</button>
                     </form>
                 )}
                 <button onClick={() => setIsRegisterView(!isRegisterView)} className="form-toggle">
@@ -258,19 +258,20 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
     
     const [resultA, setResultA] = useState(match.result?.teamA ?? '');
     const [resultB, setResultB] = useState(match.result?.teamB ?? '');
-
-
-    let pointsInfo = { points: 0, message: 'Sin acierto' };
+    
+    let pointsInfo = { points: 0, message: t('results_noAccuracy') };
     if (isPast && !isAdmin && playerPrediction) {
         const isExactMatch = predictionA !== '' && predictionB !== '' && match.result && Number(predictionA) === match.result.teamA && Number(predictionB) === match.result.teamB; // Add checks for undefined and empty strings
         const isOutcomeMatch = getMatchOutcome(playerPrediction.score) === getMatchOutcome(match.result);
 
         if (isExactMatch) {
             const points = POINTS_MAP[jornadaType];
-            pointsInfo = { points, message: `+${points} Puntos! (Marcador exacto)` };
+            //pointsInfo = { points, message: `+${points} Puntos! (Marcador exacto)` };
+            pointsInfo = { points, message: `+${points} ${t('results_exactMatchPoints')}` };
         } else if (isOutcomeMatch) {
             const points = OUTCOME_POINTS_MAP[jornadaType];
-            pointsInfo = { points, message: `+${points} Puntos! (1X2 acertado)` };
+            //pointsInfo = { points, message: `+${points} Puntos! (1X2 acertado)` };
+            pointsInfo = { points, message: `+${points} ${t('results_outcomeMatchPoints')}` };
         }
     }
 
@@ -305,7 +306,7 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
             ) : ( // Display results and prediction status for past matches
                 <div className="match-result">
                     <span className="points" style={{ color: pointsInfo.points > 0 ? 'green' : 'gray' }}>
-                    Resultado: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message}
+                    {t('results_resultado')}: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message}
                     </span>
                 </div>
             )}
@@ -313,10 +314,10 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
             <div className="match-footer">
                 {isPast ? (
                     <span className="points" style={{ color: pointsInfo.points > 0 ? 'green' : 'gray' }}>
-                        Resultado: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message} {/* This seems to be a hardcoded string, should be translated */}
+                        {t('results_resultado')}: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message} {/* This seems to be a hardcoded string, should be translated */}
                     </span>
                 ) : (
-                    <span className="status">Tu predicción: {playerPrediction?.score ? `${playerPrediction.score.teamA} - ${playerPrediction.score.teamB}` : 'Pendiente'}</span>
+                    <span className="status">{t('results_resultado')}: {playerPrediction?.score ? `${playerPrediction.score.teamA} - ${playerPrediction.score.teamB}` : t('jornada_predictionPending')}</span>
                 )}
                 {isAdmin && isPast && (
                      <span className="status">Resultado final: {match.result.teamA} - {match.result.teamB}</span>
@@ -412,10 +413,10 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmi
                 <p>{jornada.date.toDate().toLocaleDateString()}</p>
                 {/* Conditional rendering for navigation in Jornadas view */}
                 {isAdmin && !isClosed && ( // Conditionally render the close button for admin on open jornadas
-                    <button onClick={handleCloseClick}>Close Matchday</button>
+                    <button onClick={handleCloseClick}>{t('jornada_closeJornada')}</button>
                 )}
             </div>
-            {isClosed && <div className="jornada-closed-overlay">Jornada cerrada!</div>} {/* Overlay for closed jornadas */}
+            {isClosed && <div className="jornada-closed-overlay">{t('jornada_closedOverlay')}</div>} {/* Overlay for closed jornadas */}
             <div>
                 {jornada.matches.map(match => (
                     <MatchCard 
@@ -433,12 +434,12 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmi
             </div>
             {!isClosed && ( // Only show save predictions button if not closed
                 <div className="jornada-footer">
-                    <button onClick={handleSavePredictions} className="primary">Guardar Predicciones</button>
+                    <button onClick={handleSavePredictions} className="primary">{t('jornada_savePredictions')}</button>
                 </div>
             )}
             {loggedInUser.isAdmin && jornada.matches.some(match => !match.result) && (
                 <div className="jornada-footer">
-                    <button onClick={handleSaveResults} className="primary">Guardar Resultados</button>
+                    <button onClick={handleSaveResults} className="primary">{t('jornada_saveResults')}</button>
                 </div>
             )}
         </div> 
@@ -458,7 +459,7 @@ const UserPredictionView: React.FC<UserPredictionViewProps> = ({ jornada, allUse
 
     return (
         <div className="user-predictions-view">
-            <h3>Predicciones de Jugadores</h3>
+            <h3>{t('userPredictions_title')}</h3>
             {users.map(user => {
                 const userPredictions = predictionsByUser[user.id] || [];
                 // Only show users who actually made predictions for this jornada
@@ -474,7 +475,7 @@ const UserPredictionView: React.FC<UserPredictionViewProps> = ({ jornada, allUse
                                     <div key={match.id} className="user-prediction-item">
                                         <span>{match.teamA} vs {match.teamB}:</span>
                                         <span className="tab"></span>
-                                        <span>{prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : 'N/P'}</span>
+                                        <span>{prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : t('userPredictions_noPrediction')}</span>
                                     </div>
                                 );
                             })}
@@ -487,6 +488,7 @@ const UserPredictionView: React.FC<UserPredictionViewProps> = ({ jornada, allUse
 };
 
 const ClasificacionChart = ({ users, jornadas, predictions }) => {
+    const { t } = useAppContext();
     const chartData = useMemo(() => calculateEvolutionData(users, jornadas, predictions), [users, jornadas, predictions]);
     const [tooltip, setTooltip] = useState(null);
 
@@ -495,8 +497,8 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
     if (chartData.labels.length < 1) {
         return (
             <div className="chart-container">
-                <h2>Evolución de la clasificación (puntos)</h2>
-                <p>Aún no hay suficientes datos para mostrar el gráfico. Se necesita al menos una jornada con resultados.</p>
+                <h2>{t('chart_evolution_title')}</h2>
+                <p>{t('chart_evolution_noData')}</p>
             </div>
         )
     }
@@ -521,7 +523,7 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
 
     return (
         <div className="chart-container">
-            <h2>Evolución de la Clasificación</h2>
+            <h2>{t('chart_evolution_title')}</h2>
             <div className="chart-legend">
                 {chartData.datasets.map((dataset, i) => (
                     <div key={dataset.id} className="legend-item">
@@ -534,12 +536,12 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
                  {tooltip && (
                     <div className="chart-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
                         <strong>{tooltip.label}</strong>
-                        <div>Jornada: {tooltip.jornada}</div>
-                        <div>Puntos: {tooltip.score}</div>
+                        <div>{t('tooltipJornada')} {tooltip.jornada}</div>
+                        <div>{t('tooltipPoints')} {tooltip.position}</div>
                     </div>
                 )}
                 <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
-                     <title id="chart-title">Gráfico de evolución de puntuaciones</title>
+                     <title id="chart-title">{t('chart_evolution_title')}</title>
                     {Array.from({ length: 5 }).map((_, i) => {
                         const y = height - padding - (i * (height - padding * 2)) / 4;
                         const score = (i * yAxisMax) / 4;
@@ -585,6 +587,7 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
 };
 
 const PosicionChart = ({ users, jornadas, predictions }) => {
+    const { t } = useAppContext();
     const [tooltip, setTooltip] = useState(null);
     const chartData = useMemo(() => {
         const players = users;
@@ -614,8 +617,8 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
     if (chartData.labels.length < 1) {
         return (
             <div className="chart-container">
-                <h2>Evolución de la clasificación (posición)</h2>
-                <p>Aún no hay suficientes datos para mostrar el gráfico. Se necesita al menos una jornada con resultados.</p>
+                <h2>{t('chart_evolution_title_pos')}</h2>
+                <p>{t('chart_evolution_noData')}</p>
             </div>
         )
     }
@@ -640,7 +643,7 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
 
     return (
         <div className="chart-container">
-            <h2>Evolución de la Posición</h2>
+            <h2>{t('chart_evolution_title_pos')}</h2>
             <div className="chart-legend">
                 {chartData.datasets.map((dataset, i) => (
                     <div key={dataset.id} className="legend-item">
@@ -653,12 +656,12 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
                  {tooltip && (
                     <div className="chart-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
                         <strong>{tooltip.label}</strong>
-                        <div>Jornada: {tooltip.jornada}</div>
-                        <div>Posición: {tooltip.position}</div>
+                        <div>{t('tooltipJornada')} {tooltip.jornada}</div>
+                        <div>{t('tooltipPoints')} {tooltip.position}</div>
                     </div>
                 )}
                 <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
-                     <title id="chart-title">Gráfico de evolución de posición</title>
+                     <title id="chart-title">{t('chart_evolution_title_pos')}</title>
                      {/* Y-axis labels for positions */}
                     {Array.from({ length: users.length }).map((_, i) => {
                         const position = i + 1; // 1st, 2nd, 3rd, etc.
@@ -727,7 +730,7 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
             onCreate({ name, type, matches, date: selectedDate });
             onClose();
         } else {
-            alert('Por favor, completa todos los campos.');
+            alert(t('jornada_createModal_alert_emptyFields'));
         }
     };
 
@@ -735,26 +738,26 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
         <div className="modal-overlay" onClick={onClose}>
             <div className="modal-content" onClick={e => e.stopPropagation()}>
                 <div className="modal-header">
-                    <h2>Crear Nueva Jornada</h2>
-                    <button onClick={onClose}>{t('modal.closeButton')}</button>
+                    <h2>{t('jornada_createModal_title')}</h2>
+                    <button onClick={onClose}>{t('close')}</button>
                 </div>
                 <div className="modal-body">
                     <div className="form-group">
-                        <label htmlFor="jornadaName">Nombre de la Jornada</label>
-                        <input id="jornadaName" type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Ej: Jornada 3"/>
+                        <label htmlFor="jornadaName">{t('jornada_createModal_name')}</label>
+                        <input id="jornadaName" type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Jornada 3"/>
                     </div>
                      <div className="form-group">
-                        <label htmlFor="jornadaType">Tipo de Jornada</label>
+                        <label htmlFor="jornadaType">{t('jornada_createModal_type')}</label>
                         <select id="jornadaType" value={type} onChange={e => setType(e.target.value as JornadaType)}>
                             {Object.keys(POINTS_MAP).map(t => <option key={t} value={t}>{t}</option>)}
                         </select>
                     </div>
                      <div className="form-group">
-                        <label htmlFor="jornadaDate">Fecha de la Jornada</label>
+                        <label htmlFor="jornadaDate">{t('jornada_createModal_date')}</label>
                         <input id="jornadaDate" type="date" value={date} onChange={e => setDate(e.target.value)} required/>
                     </div>
                     <div className="form-group">
-                        <label>Partidos</label>
+                        <label>{t('jornada_createModal_matches')}</label>
                         {matches.map((match, index) => (
                            <div key={index} className="match-inputs">
                                <input type="text" value={match.teamA} onChange={e => handleMatchChange(index, 'teamA', e.target.value)} placeholder="Equipo A"/>
@@ -762,12 +765,12 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
                                <input type="text" value={match.teamB} onChange={e => handleMatchChange(index, 'teamB', e.target.value)} placeholder="Equipo B"/>
                            </div>
                         ))}
-                        <button onClick={handleAddMatch}>+ Añadir Partido</button>
+                        <button onClick={handleAddMatch}>{t('jornada_createModal_addMatch')}</button>
                     </div>
                 </div>
                 <div className="modal-footer">
-                    <button onClick={onClose}>Cancelar</button>
-                    <button onClick={handleSubmit} className="primary">Crear Jornada</button>
+                    <button onClick={onClose}>{t('jornada_createModal_cancel')}</button>
+                    <button onClick={handleSubmit} className="primary">{t('jornada_createModal_createButton')}</button>
                 </div>
             </div>
         </div>
@@ -778,22 +781,22 @@ const RulesView = () => {
     const { t } = useAppContext();
     return (
         <div className="rules-view">
-            <h2>{t('rules.title')}</h2>
+            <h2>{t('rules_title')}</h2>
             <div className="rules-section">
-                <h3>{t('rules.scoringSystemTitle')}</h3>
-                <p>{t('rules.scoringSystemDescription')}</p>
-                <ul> {/* Use t() without language for these strings */}
-                    <li><strong>{t('rules.exactScoreTitle')}:</strong> {t('rules.exactScoreDescription')}</li>
-                    <li><strong>{t('rules.outcomeTitle')}:</strong> {t('rules.outcomeDescription')}</li>
+                <h3>{t('scoringSystem_title')}</h3>
+                <p>{t('scoringSystem_text1')}</p>
+                <ul>
+                    <li><strong>{t('scoringSystem_exactMatch_title')}:</strong> {t('scoringSystem_exactMatch_text')}</li>
+                    <li><strong>{t('scoringSystem_outcomeMatch_title')}:</strong> {t('scoringSystem_outcomeMatch_text')}</li>
                 </ul>
-                <p>{t('rules.pointsVaryDescription')}</p>
+                <p>{t('scoringSystem_text2')}</p>
             </div>
             <div className="rules-section">
-                <h3>{t('rules.pointsTableTitle')}</h3>
-                <table className="rules-table"><thead> {/* Use t() without language for these strings */}<tr>
-                            <th>Tipo de Jornada</th>
-                            <th>Puntos por Marcador Exacto</th>
-                            <th>Puntos por acierto 1X2</th>
+                <h3>{t('pointsTable_title')}</h3>
+                <table className="rules-table"><thead><tr>
+                            <th>{t('pointsTable_jornadaType')}</th>
+                            <th>{t('pointsTable_exactScorePoints')}</th>
+                            <th>{t('pointsTable_outcomePoints')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -808,11 +811,11 @@ const RulesView = () => {
                 </table>
             </div>
             <div className="rules-section">
-                <h3>{t('rules.additionalNotesTitle')}</h3>
-                <ul> {/* Use t() without language for these strings */}
-                    <li>{t('rules.predictionDeadline')}</li>
-                    <li>{t('rules.adminResults')}</li>
-                    <li>{t('rules.rankingUpdate')}</li>
+                <h3>{t('additionalNotes_title')}</h3>
+                <ul>
+                    <li>{t('additionalNotes_note1')}</li>
+                    <li>{t('additionalNotes_note2')}</li>
+                    <li>{t('additionalNotes_note3')}</li>
                 </ul>
             </div>
         </div>
@@ -830,20 +833,20 @@ const Clasificacion = ({ users, loggedInUser, jornadas, predictions, pastJornada
     return (
         <div className="classification-page">
             <div className="leaderboard">
-                <h2>{t('clasification.title')}</h2>
+                <h2>{t('clasificacion_title')}</h2>
                 {scores.length > 0 ? (
                     <ol className="leaderboard-list">
                         {scores.map((player, index) => (
                             <li key={player.id} className={`leaderboard-item ${player.id === loggedInUser.id ? 'current-user' : ''}`}>
                                 <span className="player-rank">#{index + 1}</span>
                                 <div className="player-name-and-stats">
-                                    <span className="player-name">{player.firstName} {player.id === loggedInUser.id ? '(Tú)' : ''}</span>
+                                    <span className="player-name">{player.firstName} {player.id === loggedInUser.id ? t('clasificacion_currentUser') : ''}</span>
                                     <div className="player-stats"> 
-                                        <span>🎯 Resultados exactos: {player.exactMatches}</span>
-                                        <span>⚖️ Aciertos 1X2: {player.outcomeMatches}</span>
+                                        <span>{t('clasificacion_exactMatches')} {player.exactMatches}</span>
+                                        <span>{t('clasificacion_outcomeMatches')} {player.outcomeMatches}</span>
                                     </div>
                                 </div>
-                                <span className="player-score">{player.score} {t('clasification.pointsAbbreviation')}</span>
+                                <span className="player-score">{player.score} {t('clasificacion_points')}</span>
                             </li> 
                         ))}
                     </ol>
@@ -860,7 +863,7 @@ const Clasificacion = ({ users, loggedInUser, jornadas, predictions, pastJornada
                             disabled={pastJornadaIndex <= 0}>
                             &lt;
                        </button>
-                        <h3>{t('clasification.results')}: {finishedJornadas[pastJornadaIndex]?.name}</h3>
+                        <h3>{t('clasificacion_resultsTitle')}: {finishedJornadas[pastJornadaIndex]?.name}</h3>
                             <span>{finishedJornadas[pastJornadaIndex]?.date && `${finishedJornadas[pastJornadaIndex]?.date.toDate().toLocaleDateString()}`}</span>
                             <button 
                                 onClick={() => setPastJornadaIndex(i => i + 1)} 
@@ -908,6 +911,7 @@ interface PastMatchCardProps {
 }
 
 const PastMatchCard: React.FC<PastMatchCardProps> = ({ match, jornadaType, predictions, users }) => {
+    const { t } = useAppContext();
     const players = users;
     
     return (
@@ -915,7 +919,7 @@ const PastMatchCard: React.FC<PastMatchCardProps> = ({ match, jornadaType, predi
             <div className="match-teams">
                 <span>{match.teamA}</span>
                 <span className="match-final-result">{match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}</span>
-                <span>{match.teamB}</span> {/* Remove comment about loggedInUser */}
+                <span>{match.teamB}</span>
             </div>
             <ul className="predictions-list">
                 {players.map(player => {
@@ -924,8 +928,8 @@ const PastMatchCard: React.FC<PastMatchCardProps> = ({ match, jornadaType, predi
                     return (
                         <li key={player.id} className={`prediction-item ${status.class}`}>
                             <span className="prediction-player-name">{player.firstName}</span> 
-                            <span className="player-prediction"> {/* Remove comment about loggedInUser */}
-                                {prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : 'N/P'}
+                            <span className="player-prediction">
+                                {prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : t('userPredictions_noPrediction')}
                             </span>
                             <span className="prediction-points">{status.message}</span>
                         </li>
@@ -978,7 +982,7 @@ const App = () => {
         const handleProfileSubmit = (e) => {
             e.preventDefault();
             if (!firstName || !lastName) {
-                alert('Nombre y apellido no pueden estar vacíos.');
+                alert(t('profile_alert_emptyFields'));
                 return;
             }
             onUpdateProfile({ firstName, lastName, language: selectedLanguage });
@@ -987,15 +991,15 @@ const App = () => {
         const handlePasswordSubmit = (e) => {
             e.preventDefault();
             if (!currentPassword || !newPassword || !confirmPassword) {
-                alert('Por favor, rellena todos los campos de contraseña.');
+                alert(t('profile_alert_passwordEmptyFields'));
                 return;
             }
             if (newPassword !== confirmPassword) {
-                alert(t('alerts.newPasswordsMismatch')); // Use t() without language
+                alert(t('profile_alert_passwordMismatchh'));
                 return;
             }
             onUpdatePassword(currentPassword, newPassword);
-            // Reset fields after attempt // Use t() without language
+            // Reset fields after attempt
             setCurrentPassword('');
             setNewPassword('');
             setConfirmPassword('');
@@ -1006,21 +1010,21 @@ const App = () => {
         console.log('ProfileView: typeof translations at start:', typeof translations);
 
         return (
-            <div className="profile-view"> {/* Use t() without language for these strings */}
+            <div className="profile-view">
                 <h2>{t('profile_title')}</h2>
-                <div className="profile-section"> {/* Use t() without language for these strings */}
+                <div className="profile-section">
                     <h3>{t('profile_personalData')}</h3>
                     <form onSubmit={handleProfileSubmit}>
                         <div className="form-group">
-                            <label htmlFor="firstName">Nombre</label>
+                            <label htmlFor="firstName">{t('profile_firstNameLabel')}</label>
                             <input id="firstName" type="text" value={firstName} onChange={e => setFirstName(e.target.value)} />
                         </div>
                         <div className="form-group">
-                            <label htmlFor="lastName">Apellido</label>
+                            <label htmlFor="lastName">{t('profile_lastNameLabel')}</label>
                             <input id="lastName" type="text" value={lastName} onChange={e => setLastName(e.target.value)} />
                         </div>
                         <div className="form-group">
-                            <label htmlFor="language">Idioma</label>
+                            <label htmlFor="language">{t('profile_languageLabel')}</label>
                             {console.log('ProfileView: translations before Object.keys:', translations)}
                             {console.log('ProfileView: typeof translations before Object.keys:', typeof translations)}
                             <select id="language" value={selectedLanguage} onChange={e => setSelectedLanguage(e.target.value)} defaultValue="ca">
@@ -1033,26 +1037,23 @@ const App = () => {
                     </form>
                 </div>
                 <div className="profile-section">
-                    <h3>Cambiar Contraseña</h3>
+                    <h3>{t('profile_passwordSection')}</h3>
                     <form onSubmit={handlePasswordSubmit}>
                         <div className="form-group">
-                            <label htmlFor="newPassword">Nueva Contraseña</label>
-                            <input id="newPassword" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Introduce tu nueva contraseña" /> {/* Use t() without language */}
+                            <label htmlFor="newPassword">{t('profile_newPassword')}</label>
+                            <input id="newPassword" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder={t('profile_newPasswordIntro')} /> {/* Use t() without language */}
                         </div>
                         <div className="form-group">
-                            <label htmlFor="confirmPassword">Confirmar Nueva Contraseña</label>
+                            <label htmlFor="confirmPassword">{t('profile_confirmPassword')}</label>
                             <input id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder={t('profile_confirmPasswordPlaceholder')} />
                         </div>
-                        <button type="submit" className="primary">{t('profile.changePasswordButton')}</button>
+                        <button type="submit" className="primary">{t('profile_changePasswordButton')}</button>
                     </form>
                 </div>
             </div>
         );
     };
     
-    // This console.log is now redundant since we confirmed it's undefined
-    console.log('Value of translations in App before rendering ProfileView:', translations);
-
     if (!authReady) {
         return <div>Loading...</div>; // Or a loading spinner
     }
@@ -1066,9 +1067,9 @@ const App = () => {
             <header className="app-header">
             <div className="header-top">
                 <h1>{t('app_title')}</h1>
-                <div className="header-user-info">{/* Access loggedInUser to get the language */}
-                    <span>{t('header.welcome')}, <strong>{loggedInUser.firstName}</strong></span>
-                    <button onClick={handleLogout}>Cerrar Sesión</button>
+                <div className="header-user-info">
+                    <span>{t('welcome')}, <strong>{loggedInUser.firstName}</strong></span>
+                    <button onClick={handleLogout}>{t('logout')}</button>
                 </div>
             </div>
             <nav className="navigation">
@@ -1083,7 +1084,7 @@ const App = () => {
             <main>
                 {isAdmin && activeView === 'jornadas' && (
                     <div className="admin-panel">
-                        <button className="primary" onClick={() => setIsModalOpen(true)}>+ Crear Nueva Jornada</button>
+                        <button className="primary" onClick={() => setIsModalOpen(true)}>+ {t('jornada_createModal_title')}</button>
                     </div>
                 )}
                 {isModalOpen && <CreateJornadaModal onClose={() => setIsModalOpen(false)} onCreate={handleCreateJornada}/>}
@@ -1128,7 +1129,7 @@ const App = () => {
                                         disabled={pastJornadaIndex <= 0}>
                                         &lt;
                                     </button>
-                                    <h3>Resultados: {finishedJornadas[pastJornadaIndex]?.name}</h3>
+                                    <h3>{t('clasificacion_resultsTitle')}: {finishedJornadas[pastJornadaIndex]?.name}</h3>
                                     <span>{finishedJornadas[pastJornadaIndex]?.date && `${finishedJornadas[pastJornadaIndex]?.date.toDate().toLocaleDateString()}`}</span>
                                     <button 
                                         onClick={() => setPastJornadaIndex(i => i + 1)}
