@@ -2,14 +2,16 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
 */
-import { t, translations } from '/home/user/quiniela-champions/lib/data.ts';
-import React, { useState, useMemo, useEffect } from 'react';
-import { createRoot } from 'react-dom/client';
-import { AppProvider } from './src/app-context';
-import firebase from 'firebase/compat/app';
-import 'firebase/compat/auth';
-import 'firebase/compat/firestore';
 import { LanguageProvider, useLanguage } from '/home/user/quiniela-champions/src/LanguageContext.tsx';
+import React, { useState, useMemo } from 'react';
+import { AppProvider, useAppContext } from './src/app-context.tsx';
+import { createRoot } from 'react-dom/client';
+import firebase from 'firebase/compat/app';
+import { translations } from './lib/data.ts';
+import 'firebase/compat/auth'; 
+console.log('Translations object immediately after import:', translations);
+console.log('Type of translations object immediately after import:', typeof translations);
+import 'firebase/compat/firestore';
 
 
 // --- FIREBASE CONFIG ---
@@ -199,6 +201,7 @@ const LoginScreen = ({ onLogin, onRegister }) => {
 
     const handleRegisterSubmit = (e) => {
         e.preventDefault();
+        const { t } = useAppContext();
         if (!regFirstName || !regLastName || !regEmail || !regPassword) {
             alert(t('alerts.fillAllFields'));
             return;
@@ -245,6 +248,7 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
  const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, loggedInUser, predictions, onPredictionChange, onResultChange, isAdmin, ...rest }) => {
+    const { t } = useAppContext();
     const isPast = !!match.result;
     // Find the parent jornada to check if it's closed
     const parentJornada = useMemo(() => predictions.find(p => p.matchId === match.id)?.jornada, [predictions, match.id]); // Assuming prediction objects have a jornada reference for now, will adjust later
@@ -341,6 +345,7 @@ interface UserPredictionViewProps {
 }
 
 const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmin, jornadaPredictions, onPredictionChange, onResultChange, onCloseJornada }) => {
+    const { t } = useAppContext();
     const isClosed = jornada.isClosed; // Assuming a 'isClosed' field on Jornada
     const handleSavePredictions = () => {
         const predictionsToSave: { matchId: string; score: { teamA: number; teamB: number } }[] = [];
@@ -441,6 +446,7 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmi
 };
 
 const UserPredictionView: React.FC<UserPredictionViewProps> = ({ jornada, allUserPredictions, users, jornadaType }) => {
+    const { t } = useAppContext();
     // Group predictions by user
     const predictionsByUser = allUserPredictions.reduce((acc, prediction) => {
         if (!acc[prediction.playerId]) {
@@ -699,6 +705,7 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
 };
 
 const CreateJornadaModal = ({ onClose, onCreate }) => {
+    const { t } = useAppContext();
     const [name, setName] = useState('');
     const [type, setType] = useState<JornadaType>('Fase de Liga');
     const [date, setDate] = useState('');
@@ -768,7 +775,7 @@ const CreateJornadaModal = ({ onClose, onCreate }) => {
 };
 
 const RulesView = () => {
-    
+    const { t } = useAppContext();
     return (
         <div className="rules-view">
             <h2>{t('rules.title')}</h2>
@@ -783,9 +790,7 @@ const RulesView = () => {
             </div>
             <div className="rules-section">
                 <h3>{t('rules.pointsTableTitle')}</h3>
-                <table className="rules-table">
-                    <thead> {/* Use t() without language for these strings */}
-                        <tr>
+                <table className="rules-table"><thead> {/* Use t() without language for these strings */}<tr>
                             <th>Tipo de Jornada</th>
                             <th>Puntos por Marcador Exacto</th>
                             <th>Puntos por acierto 1X2</th>
@@ -815,7 +820,7 @@ const RulesView = () => {
 };
 
 const Clasificacion = ({ users, loggedInUser, jornadas, predictions, pastJornadaIndex, setPastJornadaIndex }) => {
-    
+    const { t } = useAppContext();
     const scores = useMemo(() => calculateScores(users, jornadas, predictions), [users, jornadas, predictions]);
     
     const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
@@ -932,205 +937,36 @@ const PastMatchCard: React.FC<PastMatchCardProps> = ({ match, jornadaType, predi
 };
 
 const App = () => {
-    const [loggedInUser, setLoggedInUser] = useState<UserProfile | null>(null);
-    const [authReady, setAuthReady] = useState(false);
-    const [users, setUsers] = useState<UserProfile[]>([]);
 
-
-    const [jornadas, setJornadas] = useState<Jornada[]>([]);
-    const [predictions, setPredictions] = useState<Prediction[]>([]);
-
-    const [activeView, setActiveView] = useState('jornadas');
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    
-
-    const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
-    const [pastJornadaIndex, setPastJornadaIndex] = useState(finishedJornadas.length > 0 ? finishedJornadas.length - 1 : -1);
-    const upcomingOrCurrentJornadas = useMemo(() => jornadas.filter(j => !j.matches.some(m => m.result)), [jornadas]);
-    
-    const isAdmin = loggedInUser?.isAdmin || false;
-
-    {/* Listen to Firebase Auth state */}
-    useEffect(() => {
-        const unsubscribe = auth.onAuthStateChanged(async (user) => {
-            if (user) {
-                const userDocRef = db.collection('users').doc(user.uid);
-                try {
-                    const docSnap = await userDocRef.get();
-                    if (docSnap.exists) {                        
-                        setLoggedInUser({ id: user.uid, ...docSnap.data() } as UserProfile);
-                    } else {
-                         console.error("User document not found for UID:", user.uid);
-                         setLoggedInUser(null);
-                    }
-                } catch (error) {
-                    console.error("Error fetching user document:", error);
-                    setLoggedInUser(null);
-                }
-            } else {
-                setLoggedInUser(null);
-            }
-            setAuthReady(true);
-        });
-        return () => unsubscribe();
-    }, []);
-
-    {/* Listen to Firestore collections */}
-    useEffect(() => {
-        const unsubUsers = db.collection("users").onSnapshot((snapshot) => {
-            const userList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as UserProfile);
-            setUsers(userList);
-        });
-
-        const unsubJornadas = db.collection("jornadas").onSnapshot((snapshot) => {
-            const jornadaList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Jornada).sort((a, b) => a.date.toMillis() - b.date.toMillis());
-            setJornadas(jornadaList);
-        });
-
-        const unsubPredictions = db.collection("predictions").onSnapshot((snapshot) => {
-            const predictionList = snapshot.docs.map(doc => doc.data() as Prediction);
-            setPredictions(predictionList);
-        });
-
-        return () => {
-            unsubUsers();
-            unsubJornadas();
-            unsubPredictions();
-        };
-    }, []);
-
-    {/* Update language context when loggedInUser changes */}
-    const { setLanguage } = useLanguage();
-    useEffect(() => {
-        if (loggedInUser) {
-            console.log('Setting language context to:', loggedInUser?.language || 'ca'); // Log the language being set
-            setLanguage(loggedInUser?.language || 'ca'); // Set language from user profile or default
-        }
-    }, [loggedInUser, setLanguage]);
-
-    const handleLogin = async (email, password) => {
-        try {
-            await auth.signInWithEmailAndPassword(email, password);
-        } catch (error) {            console.error("Login failed:", error);
-            console.error("Login failed:", error);
-            alert("Email o contraseña incorrectos.");
-        }
-    };
-
-    const handleLogout = async () => {
-        await auth.signOut();
-    };
-
-    const handleRegister = async (newUser) => {
-        try {
-            const usersSnapshot = await db.collection('users').get();
-            const isAdmin = usersSnapshot.empty; // First user to register becomes admin
-
-            const userCredential = await auth.createUserWithEmailAndPassword(newUser.email, newUser.password);
-            const user = userCredential.user;
-
-            if (user) {
-                const userProfile: Omit<UserProfile, 'id'> = {
-                    email: newUser.email,
-                    firstName: newUser.firstName,
-                    lastName: newUser.lastName,
-                    isAdmin: isAdmin,
-                    language: 'ca', // Set default language to Catalan
-                };
-                await db.collection("users").doc(user.uid).set(userProfile);
-                alert('¡Registro completado! Has iniciado sesión.');
-            }
-        } catch (error) {
-             console.error("Registration Error:", error.code);
-             if (error.code === 'auth/email-already-in-use') {
-                alert(t('alerts.emailAlreadyInUse'));
-             } else {
-                alert(t('alerts.registrationError'));
-             }
-        }
-    };
-
-    const handleUpdateProfile = async ({ firstName, lastName, language }) => {
-        if (!loggedInUser) return;
-        const userDocRef = db.collection('users').doc(loggedInUser.id);
-        try {
-            await userDocRef.update({ firstName, lastName, language });
-            // Update local state after successful Firestore update to trigger re-render
-            setLoggedInUser(prevUser => prevUser ? { ...prevUser, firstName, lastName, language } : null);
-            alert(t('alerts.profileUpdateSuccess'));
-        } catch (error) {
-            console.error("Error updating profile:", error);
-            alert('No se pudo actualizar el perfil.');
-        }
-    };
-
-    const handleUpdatePassword = async (currentPassword, newPassword) => {
-        const user = auth.currentUser;
-        if (!user || !user.email) return;
-        const credential = firebase.auth.EmailAuthProvider.credential(user.email, currentPassword);
-        try {
-            await user.reauthenticateWithCredential(credential);
-            await user.updatePassword(newPassword);
-            alert('Contraseña actualizada con éxito.');
-        } catch (error) {
-            console.error("Password update failed:", error);
-            alert('Error al cambiar la contraseña. Asegúrate de que la contraseña actual es correcta.');
-        }
-    };
-
-    const handlePredictionChange = async (matchId, score) => {
-        if (!loggedInUser) return;
-        const predictionId = `${loggedInUser.id}_${matchId}`;
-        const prediction: Prediction = { playerId: loggedInUser.id, matchId, score };
-        try {
-            await db.collection("predictions").doc(predictionId).set(prediction);
-        } catch(error) {
-            console.error('Error saving prediction:', error);
-            alert("No se pudo guardar la predicción.");
-        }
-    };
-    
-    const handleResultChange = async (jornadaId, updatedMatches) => {
-        const jornadaRef = db.collection('jornadas').doc(jornadaId);
- 
-        try {
-            await jornadaRef.update({ matches: updatedMatches });
-        } catch (error) {
-            console.error('Error updating result: ', error);
-            alert("No se pudo guardar el resultado.");
-        }
-     };
-
-    const handleCloseJornada = async (jornadaId: string) => {
-        const jornadaRef = db.collection('jornadas').doc(jornadaId); {/* Use t() without language for these strings */}
-        try {
-            await jornadaRef.update({ isClosed: true });
-            alert('Jornada cerrada con éxito.');
-        } catch (error) {
-            console.error("Error closing jornada:", error);
-            alert('No se pudo cerrar la jornada.');
-        } 
-    };
-    const handleCreateJornada = async (newJornadaData) => {
-        const newJornada: Omit<Jornada, 'id'> = {
-            name: newJornadaData.name,
-            type: newJornadaData.type,
-            date: newJornadaData.date,
-            matches: newJornadaData.matches.map((m, i) => ({
-                id: `m${Date.now() + i}`,
-                ...m,
-            })),
-            isClosed: false, // New jornadas are initially open
-        };
-        try {
-            await db.collection("jornadas").add(newJornada);
-        } catch(error) {
-            console.error('Error creating jornada:', error);
-            alert("No se pudo crear la jornada.");
-        }
-    };
-
-    const ProfileView = ({ user, onUpdateProfile, onUpdatePassword }) => {
+    // Consume all necessary values and functions from AppContext
+    const context = useAppContext();
+    const {
+        loggedInUser,
+        authReady,
+        users,
+        jornadas,
+        predictions,
+        isAdmin,
+        finishedJornadas,
+        upcomingOrCurrentJornadas,
+        pastJornadaIndex,
+        setPastJornadaIndex,
+        activeView,
+        setActiveView,
+        isModalOpen,
+        setIsModalOpen,
+        handleLogin,
+        handleLogout,
+        handleRegister,
+        handleUpdateProfile,
+        handleUpdatePassword,
+        handlePredictionChange,
+        handleResultChange,
+        handleCloseJornada,
+        handleCreateJornada,
+    } = context; // Destructure from the context object
+    const { t } = useAppContext();
+    const ProfileView = ({ user, onUpdateProfile, onUpdatePassword, }) => {
 
         const [firstName, setFirstName] = useState(user.firstName);
         const [lastName, setLastName] = useState(user.lastName);
@@ -1166,11 +1002,14 @@ const App = () => {
         };
     
     
+        console.log('ProfileView: translations at start:', translations);
+        console.log('ProfileView: typeof translations at start:', typeof translations);
+
         return (
             <div className="profile-view"> {/* Use t() without language for these strings */}
-                <h2>{t('profile.title')}</h2>
+                <h2>{t('profile_title')}</h2>
                 <div className="profile-section"> {/* Use t() without language for these strings */}
-                    <h3>{t('profile.personalData')}</h3>
+                    <h3>{t('profile_personalData')}</h3>
                     <form onSubmit={handleProfileSubmit}>
                         <div className="form-group">
                             <label htmlFor="firstName">Nombre</label>
@@ -1182,13 +1021,15 @@ const App = () => {
                         </div>
                         <div className="form-group">
                             <label htmlFor="language">Idioma</label>
-                            <select id="language" value={selectedLanguage} onChange={e => setSelectedLanguage(e.target.value)}>
+                            {console.log('ProfileView: translations before Object.keys:', translations)}
+                            {console.log('ProfileView: typeof translations before Object.keys:', typeof translations)}
+                            <select id="language" value={selectedLanguage} onChange={e => setSelectedLanguage(e.target.value)} defaultValue="ca">
                                 {Object.keys(translations).map(langKey => (
                                     <option key={langKey} value={langKey}>{translations[langKey].languageName}</option>
                                 ))}
                             </select>
                         </div>
-                        <button type="submit" className="primary">{t('profile.updateButton')}</button>
+                        <button type="submit" className="primary">{t('profile_updateButton')}</button>
                     </form>
                 </div>
                 <div className="profile-section">
@@ -1200,7 +1041,7 @@ const App = () => {
                         </div>
                         <div className="form-group">
                             <label htmlFor="confirmPassword">Confirmar Nueva Contraseña</label>
-                            <input id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder={t('profile.confirmPasswordPlaceholder')} />
+                            <input id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder={t('profile_confirmPasswordPlaceholder')} />
                         </div>
                         <button type="submit" className="primary">{t('profile.changePasswordButton')}</button>
                     </form>
@@ -1209,6 +1050,9 @@ const App = () => {
         );
     };
     
+    // This console.log is now redundant since we confirmed it's undefined
+    console.log('Value of translations in App before rendering ProfileView:', translations);
+
     if (!authReady) {
         return <div>Loading...</div>; // Or a loading spinner
     }
@@ -1221,20 +1065,18 @@ const App = () => {
         <div>
             <header className="app-header">
             <div className="header-top">
-                <h1>{t('app.title')}</h1>
+                <h1>{t('app_title')}</h1>
                 <div className="header-user-info">{/* Access loggedInUser to get the language */}
                     <span>{t('header.welcome')}, <strong>{loggedInUser.firstName}</strong></span>
                     <button onClick={handleLogout}>Cerrar Sesión</button>
                 </div>
             </div>
             <nav className="navigation">
-
-
-                    <button onClick={() => setActiveView('jornadas')} className={activeView === 'jornadas' ? 'active' : ''}>{t('navigation.jornadas')}</button>
-                    <button onClick={() => setActiveView('clasificacion')} className={activeView === 'clasificacion' ? 'active' : ''}>{t('navigation.clasificacion')}</button>
-                    <button onClick={() => setActiveView('grafico')} className={activeView === 'grafico' ? 'active' : ''}>{t('navigation.grafico')}</button>
-                    <button onClick={() => setActiveView('reglas')} className={activeView === 'reglas' ? 'active' : ''}>{t('navigation.rules')}</button>
-                    <button onClick={() => setActiveView('perfil')} className={activeView === 'perfil' ? 'active' : ''}>{t('navigation.profile')}</button>
+                    <button onClick={() => setActiveView('jornadas')} className={activeView === 'jornadas' ? 'active' : ''}>{t('nav_jornadas')}</button>
+                    <button onClick={() => setActiveView('clasificacion')} className={activeView === 'clasificacion' ? 'active' : ''}>{t('nav_clasificacion')}</button>
+                    <button onClick={() => setActiveView('grafico')} className={activeView === 'grafico' ? 'active' : ''}>{t('nav_grafico')}</button>
+                    <button onClick={() => setActiveView('reglas')} className={activeView === 'reglas' ? 'active' : ''}>{t('nav_rules')}</button>
+                    <button onClick={() => setActiveView('perfil')} className={activeView === 'perfil' ? 'active' : ''}>{t('nav_profile')}</button>
                 </nav>
             </header>
 
@@ -1335,5 +1177,5 @@ const App = () => {
 const container = document.getElementById('root');
 if (container) {
     const root = createRoot(container);
-    root.render(<LanguageProvider><App /></LanguageProvider>);
+    root.render(<LanguageProvider><AppProvider><App /></AppProvider></LanguageProvider>);
 }

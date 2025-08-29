@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { useLanguage } from './LanguageContext';
+import { translations } from '/home/user/quiniela-champions/lib/data.ts';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/auth';
 import 'firebase/compat/firestore';
@@ -44,13 +45,17 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider = ({ children }) => {
     // Consume LanguageContext unconditionally
     const { language, setLanguage } = useLanguage();
-    const t = (key: string) => {
-        // Access translations using the language from context
-        // You'll need to import your translations object here
-        // For now, a placeholder:
-         return key; // Replace with actual translation logic
-    };
+    
+    const t = (key: string): string => {
+        const languageTranslations = translations[language];
 
+        if (languageTranslations && languageTranslations[key] !== undefined) {
+            return languageTranslations[key];
+        } else {
+            // Fallback to the key if not found or not a string
+            return key;
+        }
+    };
 
     // --- State from App component ---
     const [loggedInUser, setLoggedInUser] = useState<UserProfile | null>(null);
@@ -304,5 +309,3 @@ interface UserProfile { id: string; email: string; firstName: string; lastName: 
 interface Match { id: string; teamA: string; teamB: string; result?: { teamA: number; teamB: number }; }
 interface Jornada { id: string; name: string; type: string; matches: Match[]; date: any; isClosed?: boolean; }
 interface Prediction { playerId: string; matchId: string; score: { teamA: number; teamB: number }; }
-// Also import your translations object or define it here
-// import { translations } from './lib/data'; // Example import
