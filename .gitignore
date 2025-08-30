@@ -1,1 +1,11 @@
-dev-dist/
+# Dependencies
+/node_modules
+
+# Build output
+/dist
+/dev-dist
+
+# Firebase CLI cache files
+.firebase
+hosting.*
+*.cache
