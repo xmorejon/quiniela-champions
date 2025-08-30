@@ -2,6 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
 */
+import { registerSW } from 'virtual:pwa-register';
 import { LanguageProvider, useLanguage } from '/home/user/quiniela-champions/src/LanguageContext.tsx';
 import React, { useState, useMemo } from 'react';
 import { AppProvider, useAppContext } from './src/app-context.tsx';
@@ -13,6 +14,7 @@ console.log('Translations object immediately after import:', translations);
 console.log('Type of translations object immediately after import:', typeof translations);
 import 'firebase/compat/firestore';
 
+registerSW({ immediate: true });
 
 // --- FIREBASE CONFIG ---
 const firebaseConfig = {
