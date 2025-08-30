@@ -203,7 +203,6 @@ const LoginScreen = ({ onLogin, onRegister }) => {
 
     const handleRegisterSubmit = (e) => {
         e.preventDefault();
-        const { t } = useAppContext();
         if (!regFirstName || !regLastName || !regEmail || !regPassword) {
             alert(t('alerts.fillAllFields'));
             return;
