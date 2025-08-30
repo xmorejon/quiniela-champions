@@ -16,12 +16,16 @@ export default defineConfig(({ mode }) => {
             short_name: 'Quiniela',
             description: 'Quiniela de la Champions League',
             theme_color: '#ffffff',
+            background_color: '#ffffff',
+            start_url: '/',
+            scope: '/',
             display: 'standalone',
             icons: [
               {
                 src: 'icon.svg',
                 sizes: 'any',
-                type: 'image/svg+xml'
+                type: 'image/svg+xml',
+                purpose: 'any maskable'
               }
             ]
           }
