@@ -8,18 +8,20 @@ export default defineConfig(({ mode }) => {
       plugins: [
         VitePWA({
           registerType: 'autoUpdate',
-          includeAssets: ['icon.svg'],
+          devOptions: {
+            enabled: true
+          },
           manifest: {
             name: 'Quiniela de la Champions',
             short_name: 'Quiniela',
             description: 'Quiniela de la Champions League',
             theme_color: '#ffffff',
+            display: 'standalone',
             icons: [
               {
                 src: 'icon.svg',
-                sizes: '512x512',
-                type: 'image/svg+xml',
-                purpose: 'any maskable'
+                sizes: 'any',
+                type: 'image/svg+xml'
               }
             ]
           }
