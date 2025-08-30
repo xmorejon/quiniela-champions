@@ -26,6 +26,12 @@ export default defineConfig(({ mode }) => {
                 sizes: 'any',
                 type: 'image/svg+xml',
                 purpose: 'any maskable'
+              },
+              {
+                src: 'icon.png',
+                sizes: '512x512',
+                type: 'image/png',
+                purpose: 'any maskable'
               }
             ]
           }
