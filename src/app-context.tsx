@@ -34,8 +34,6 @@ interface AppContextType {
   handleResultChange: (jornadaId: string, updatedMatches: any) => Promise<void>;
   handleCloseJornada: (jornadaId: string) => Promise<void>;
   handleCreateJornada: (newJornadaData: any) => Promise<void>;
-
-
 }
 
 // Create the context
@@ -73,6 +71,9 @@ export const AppProvider = ({ children }) => {
     const upcomingOrCurrentJornadas = useMemo(() => jornadas.filter(j => !j.matches.some(m => m.result)), [jornadas]);
 
     const isAdmin = loggedInUser?.isAdmin || false;
+
+    // Filter out viewers from the main user list
+    const activePlayers = useMemo(() => users.filter(user => !user.isViewer), [users]);
 
     // --- Effects from App component ---
     useEffect(() => {
@@ -165,6 +166,7 @@ export const AppProvider = ({ children }) => {
                     firstName: newUser.firstName,
                     lastName: newUser.lastName,
                     isAdmin: isAdmin,
+                    isViewer: false,
                     language: 'ca', // Set default language to Catalan
                 };
                 await firebase.firestore().collection("users").doc(user.uid).set(userProfile);
@@ -209,7 +211,8 @@ export const AppProvider = ({ children }) => {
     };
 
     const handlePredictionChange = async (matchId, score) => {
-        if (!loggedInUser) return;
+        if (!loggedInUser || loggedInUser.isViewer) return;
+        
         const predictionId = `${loggedInUser.id}_${matchId}`;
         const prediction: Prediction = { playerId: loggedInUser.id, matchId, score };
         try {
@@ -268,7 +271,7 @@ export const AppProvider = ({ children }) => {
         setLanguage,
         loggedInUser,
         authReady,
-        users,
+        users: activePlayers,
         jornadas,
         predictions,
         isAdmin,
@@ -309,7 +312,7 @@ export const useAppContext = () => {
 
 // You will need to define or import UserProfile, Jornada, Prediction, and translations objects
 // For now, you can add placeholder types if needed:
-interface UserProfile { id: string; email: string; firstName: string; lastName: string; isAdmin: boolean; language?: string; }
+interface UserProfile { id: string; email: string; firstName: string; lastName: string; isAdmin: boolean; language?: string; isViewer?: boolean; }
 interface Match { id: string; teamA: string; teamB: string; result?: { teamA: number; teamB: number }; }
 interface Jornada { id: string; name: string; type: string; matches: Match[]; date: any; isClosed?: boolean; }
 interface Prediction { playerId: string; matchId: string; score: { teamA: number; teamB: number }; }

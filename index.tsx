@@ -288,11 +288,13 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
             {!isPast ? (
                 <>
                 {/* Prediction inputs for everyone on upcoming/current matches */}
+                {!loggedInUser.isViewer && (
                 <div className="match-prediction" data-match-id={match.id}> {/* Add data attribute for identification */}
                     <input type="number" value={predictionA} onChange={e => setPredictionA(parseInt(e.target.value))} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} />
                     <span>-</span>
                     <input type="number" value={predictionB} onChange={e => setPredictionB(parseInt(e.target.value))} placeholder="-" min="0" disabled={isPast || parentJornada?.isClosed} /> 
                 </div>
+                )}
                 {/* Result inputs for admins on upcoming/current matches */}
                 {isAdmin && (
                     <div className="match-result">
@@ -1028,7 +1030,7 @@ const App = () => {
                             <label htmlFor="language">{t('profile_languageLabel')}</label>
                             {console.log('ProfileView: translations before Object.keys:', translations)}
                             {console.log('ProfileView: typeof translations before Object.keys:', typeof translations)}
-                            <select id="language" value={selectedLanguage} onChange={e => setSelectedLanguage(e.target.value)} defaultValue="ca">
+                            <select id="language" value={selectedLanguage} onChange={e => setSelectedLanguage(e.target.value)}>
                                 {Object.keys(translations).map(langKey => (
                                     <option key={langKey} value={langKey}>{translations[langKey].languageName}</option>
                                 ))}
