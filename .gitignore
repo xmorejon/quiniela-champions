@@ -10,3 +10,4 @@
 hosting.*
 *.cache
 .idx
+*.log
