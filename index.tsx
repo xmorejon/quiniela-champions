@@ -1164,6 +1164,7 @@ const App = () => {
                 {activeView === 'grafico' && (
                     <>
                     <ClasificacionChart users={users} jornadas={jornadas} predictions={predictions} />
+                    <br></br>
                     <PosicionChart users={users} jornadas={jornadas} predictions={predictions} />
                     </>
                 )}
