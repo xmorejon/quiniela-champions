@@ -9,3 +9,4 @@
 .firebase
 hosting.*
 *.cache
+.idx
