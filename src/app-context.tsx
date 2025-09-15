@@ -154,8 +154,6 @@ export const AppProvider = ({ children }) => {
 
     const handleRegister = async (newUser) => {
         try {
-            const usersSnapshot = await firebase.firestore().collection('users').get();
-            const isAdmin = usersSnapshot.empty; // First user to register becomes admin
 
             const userCredential = await firebase.auth().createUserWithEmailAndPassword(newUser.email, newUser.password);
             const user = userCredential.user;
@@ -165,7 +163,7 @@ export const AppProvider = ({ children }) => {
                     email: newUser.email,
                     firstName: newUser.firstName,
                     lastName: newUser.lastName,
-                    isAdmin: isAdmin,
+                    isAdmin: false,
                     isViewer: false,
                     language: 'ca', // Set default language to Catalan
                 };
