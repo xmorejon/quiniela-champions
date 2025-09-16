@@ -469,7 +469,7 @@ const UserPredictionView: React.FC<UserPredictionViewProps> = ({ jornada, allUse
                                 const prediction = allUserPredictions.find(p => p.playerId === player.id && p.matchId === match.id);
                                 return (
                                     <li key={player.id} className="prediction-item">
-                                        <span className="prediction-player-name">{player.firstName}</span>
+                                        <span className="prediction-player-name">{player.firstName} {player.lastName}</span>
                                         <span className="player-prediction">
                                             {prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : t('userPredictions_noPrediction')}
                                         </span>
@@ -924,7 +924,7 @@ const PastMatchCard: React.FC<PastMatchCardProps> = ({ match, jornadaType, predi
                     const status = getPredictionStatus(prediction, match, jornadaType);
                     return (
                         <li key={player.id} className={`prediction-item ${status.class}`}>
-                            <span className="prediction-player-name">{player.firstName}</span> 
+                            <span className="prediction-player-name">{player.firstName} {player.lastName}</span> 
                             <span className="player-prediction">
                                 {prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : t('userPredictions_noPrediction')}
                             </span>
