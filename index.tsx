@@ -127,7 +127,9 @@ const calculateScores = (users: UserProfile[], jornadas: Jornada[], predictions:
 
 const calculateEvolutionData = (users: UserProfile[], jornadas: Jornada[], predictions: Prediction[]) => {
     const players = users;
+    //Display as soon as 1 result is set in Jornada
     const finishedJornadas = jornadas.filter(j => j.matches.some(m => m.result));
+    //const finishedJornadas = jornadas.filter(j => j.matches.length > 0 && j.matches.every(m => m.result));
     
     const labels = finishedJornadas.map(j => j.name);
     const datasets = players.map(player => {
@@ -251,6 +253,7 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
  const MatchCard: React.FC<MatchCardProps> = ({ match, jornadaType, jornadaId, loggedInUser, predictions, onPredictionChange, onResultChange, isAdmin, ...rest }) => {
     const { t } = useAppContext();
     const isPast = !!match.result;
+
     // Find the parent jornada to check if it's closed
     const parentJornada = useMemo(() => predictions.find(p => p.matchId === match.id)?.jornada, [predictions, match.id]); // Assuming prediction objects have a jornada reference for now, will adjust later
     const playerPrediction = predictions.find(p => p.playerId === loggedInUser.id && p.matchId === match.id); // Add check for undefined predictions array
@@ -267,15 +270,12 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
 
         if (isExactMatch) {
             const points = POINTS_MAP[jornadaType];
-            //pointsInfo = { points, message: `+${points} Puntos! (Marcador exacto)` };
             pointsInfo = { points, message: `+${points} ${t('results_exactMatchPoints')}` };
         } else if (isOutcomeMatch) {
             const points = OUTCOME_POINTS_MAP[jornadaType];
-            //pointsInfo = { points, message: `+${points} Puntos! (1X2 acertado)` };
             pointsInfo = { points, message: `+${points} ${t('results_outcomeMatchPoints')}` };
         }
     }
-
 
     return (
         <div className="match-card" data-match-id={match.id}> {/* Add data attribute for identification */}
@@ -308,8 +308,8 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
                 </>
             ) : ( // Display results and prediction status for past matches
                 <div className="match-result">
-                    <span className="points" style={{ color: pointsInfo.points > 0 ? 'green' : 'gray' }}>
-                    {t('results_resultado')}: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message}
+                    <span className="points">
+                    {t('results_resultado')}: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}
                     </span>
                 </div>
             )}
@@ -317,13 +317,10 @@ interface MatchCardProps extends React.HTMLAttributes<HTMLDivElement> {
             <div className="match-footer">
                 {isPast ? (
                     <span className="points" style={{ color: pointsInfo.points > 0 ? 'green' : 'gray' }}>
-                        {t('results_resultado')}: {match.result ? `${match.result.teamA} - ${match.result.teamB}` : 'N/A - N/A'}. {pointsInfo.message} {/* This seems to be a hardcoded string, should be translated */}
+                        {t('jornada_prediction')}: {playerPrediction?.score ? `${playerPrediction.score.teamA} - ${playerPrediction.score.teamB}` : 'N/A - N/A'}. {pointsInfo.message}
                     </span>
                 ) : (
-                    <span className="status">{t('results_resultado')}: {playerPrediction?.score ? `${playerPrediction.score.teamA} - ${playerPrediction.score.teamB}` : t('jornada_predictionPending')}</span>
-                )}
-                {isAdmin && isPast && (
-                     <span className="status">Resultado final: {match.result.teamA} - {match.result.teamB}</span>
+                    <span className="status">{t('jornada_prediction')}: {playerPrediction?.score ? `${playerPrediction.score.teamA} - ${playerPrediction.score.teamB}` : t('jornada_predictionPending')}</span>
                 )}
             </div>
         </div>
@@ -422,25 +419,26 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmi
             {isClosed && <div className="jornada-closed-overlay">{t('jornada_closedOverlay')}</div>} {/* Overlay for closed jornadas */}
             <div>
                 {jornada.matches.map(match => (
-                    <MatchCard 
-                        key={match.id} 
-                        match={match} 
-                        jornadaType={jornada.type}
-                        jornadaId={jornada.id}
-                        loggedInUser={loggedInUser}
-                        predictions={jornadaPredictions} // Pass only relevant predictions
-                        onPredictionChange={onPredictionChange} // Keep this for individual match updates if needed later
-                        onResultChange={onResultChange}
-                        isAdmin={isAdmin} // Pass isAdmin to MatchCard
-                    />
+                        <MatchCard 
+                            key={match.id} 
+                            match={match} 
+                            jornadaType={jornada.type}
+                            jornadaId={jornada.id}
+                            loggedInUser={loggedInUser}
+                            predictions={jornadaPredictions} // Pass only relevant predictions
+                            onPredictionChange={onPredictionChange} // Keep this for individual match updates if needed later
+                            onResultChange={onResultChange}
+                            isAdmin={isAdmin} // Pass isAdmin to MatchCard
+                        />
                 ))}
             </div>
+            
             {!isClosed && ( // Only show save predictions button if not closed
                 <div className="jornada-footer">
                     <button onClick={handleSavePredictions} className="primary">{t('jornada_savePredictions')}</button>
                 </div>
             )}
-            {loggedInUser.isAdmin && jornada.matches.some(match => !match.result) && (
+            {loggedInUser.isAdmin && !jornada.matches.every(match => match.result) && (
                 <div className="jornada-footer">
                     <button onClick={handleSaveResults} className="primary">{t('jornada_saveResults')}</button>
                 </div>
@@ -588,7 +586,9 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
     const [tooltip, setTooltip] = useState(null);
     const chartData = useMemo(() => {
         const players = users;
+        //Display as soon as 1 result is set in Jornada
         const finishedJornadas = jornadas.filter(j => j.matches.some(m => m.result));
+        //const finishedJornadas = jornadas.filter(j => j.matches.length > 0 && j.matches.every(m => m.result));
 
         const labels = finishedJornadas.map(j => j.name);
         const datasets = players.map(player => {
@@ -823,7 +823,10 @@ const Clasificacion = ({ users, loggedInUser, jornadas, predictions, pastJornada
     const { t } = useAppContext();
     const scores = useMemo(() => calculateScores(users, jornadas, predictions), [users, jornadas, predictions]);
     
+    //Display as soon as 1 result is set in Jornada
     const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
+    //const finishedJornadas = jornadas.filter(j => j.matches.length > 0 && j.matches.every(m => m.result));
+
     // We will use this same component to display past results, but the main Jornadas view will handle current predictions
     // The results-viewer-container logic was moved to the Jornadas view 
 
@@ -1002,9 +1005,8 @@ const App = () => {
             setConfirmPassword('');
         };
     
-    
-        console.log('ProfileView: translations at start:', translations);
-        console.log('ProfileView: typeof translations at start:', typeof translations);
+        //console.log('ProfileView: translations at start:', translations);
+        //console.log('ProfileView: typeof translations at start:', typeof translations);
 
         return (
             <div className="profile-view">
@@ -1105,14 +1107,14 @@ const App = () => {
                                         onResultChange={handleResultChange} // Admin can set results here too
                                     />
                                 ))}
-                                 {/* Display user predictions if jornada is closed and results are not submitted */}
-                                 {upcomingOrCurrentJornadas.length > 0 && upcomingOrCurrentJornadas[0].isClosed && !upcomingOrCurrentJornadas[0].matches.some(m => m.result) && (
+                                {/* Display user predictions if jornada is closed and NO results are submitted */}
+                                {upcomingOrCurrentJornadas.length > 0 && upcomingOrCurrentJornadas[0].isClosed && !upcomingOrCurrentJornadas[0].matches.some(m => m.result) && (
                                     <UserPredictionView 
                                         jornada={upcomingOrCurrentJornadas[0]} 
                                         allUserPredictions={predictions} // Pass all predictions, the component will filter
                                         users={users}
                                         jornadaType={upcomingOrCurrentJornadas[0].type} />
-                                 )}
+                                )}
                                  <br></br>
                             </div>
                          )}

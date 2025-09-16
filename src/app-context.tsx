@@ -65,10 +65,14 @@ export const AppProvider = ({ children }) => {
     const [activeView, setActiveView] = useState('jornadas');
     const [isModalOpen, setIsModalOpen] = useState(false);
 
+    //If at least 1 result is given, we consider it for statistics
     const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.some(m => m.result)), [jornadas]);
+    //const finishedJornadas = useMemo(() => jornadas.filter(j => j.matches.length > 0 && j.matches.every(m => m.result)), [jornadas]);
     const [pastJornadaIndex, setPastJornadaIndex] = useState(-1);
 
-    const upcomingOrCurrentJornadas = useMemo(() => jornadas.filter(j => !j.matches.some(m => m.result)), [jornadas]);
+    //We consider the Jornada as Current/Upcoming when there are pending results (!every results are set)
+    //const upcomingOrCurrentJornadas = useMemo(() => jornadas.filter(j => !j.matches.some(m => m.result)), [jornadas]);
+    const upcomingOrCurrentJornadas = useMemo(() => jornadas.filter(j => !j.matches.every(m => m.result)), [jornadas]);
 
     const isAdmin = loggedInUser?.isAdmin || false;
 
