@@ -111,6 +111,7 @@ export const translations: Translations = {
     "chart_evolution_title": "Evolució de la Classificació",
     "tooltipJornada": "Jornada:",
     "tooltipPoints": "Punts:",
+    "tooltipPos": "Posició:",
     "chart_evolution_noData": "Encara no hi ha prou dades per mostrar el gràfic. Es necessita almenys una jornada amb resultats.",
     "chart_evolution_title_pos": "Evolució de la Posició",
 
@@ -237,6 +238,7 @@ export const translations: Translations = {
     "chart_evolution_title": "Evolución de la clasificación",
     "tooltipJornada": "Jornada:",
     "tooltipPoints": "Puntos:",
+    "tooltipPos": "Posición:",
     "chart_evolution_noData": "Aún no hay suficientes datos para mostrar el gráfico. Se necesita al menos una jornada con resultados.",
     "chart_evolution_title_pos": "Evolución de la Posición",
 
@@ -364,6 +366,7 @@ export const translations: Translations = {
     "chart_evolution_title": "Standings Evolution",
     "tooltipJornada": "Matchday:",
     "tooltipPoints": "Points:",
+    "tooltipPos": "Position:",
     "chart_evolution_noData": "Not enough data to show the chart yet. At least one matchday with results is needed.",
     "chart_evolution_title_pos": "Position Evolution",
 

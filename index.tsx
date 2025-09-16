@@ -690,7 +690,7 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
                     <div className="chart-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
                         <strong>{tooltip.label}</strong>
                         <div>{t('tooltipJornada')} {tooltip.jornada}</div>
-                        <div>{t('tooltipPoints')} {tooltip.position}</div>
+                        <div>{t('tooltipPos')} {tooltip.position}</div>
                     </div>
                 )}
                 <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
