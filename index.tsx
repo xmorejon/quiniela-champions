@@ -451,41 +451,35 @@ const JornadaCard: React.FC<JornadaCardProps> = ({ jornada, loggedInUser, isAdmi
 
 const UserPredictionView: React.FC<UserPredictionViewProps> = ({ jornada, allUserPredictions, users, jornadaType }) => {
     const { t } = useAppContext();
-    // Group predictions by user
-    const predictionsByUser = allUserPredictions.reduce((acc, prediction) => {
-        if (!acc[prediction.playerId]) {
-            acc[prediction.playerId] = [];
-        }
-        acc[prediction.playerId].push(prediction);
-        return acc;
-    }, {} as Record<string, Prediction[]>);
+    const players = users;
 
     return (
         <div className="user-predictions-view">
             <h3>{t('userPredictions_title')}</h3>
-            {users.map(user => {
-                const userPredictions = predictionsByUser[user.id] || [];
-                // Only show users who actually made predictions for this jornada
-                if (userPredictions.length === 0) return null; 
-
-                return (
-                    <div key={user.id} className="user-predictions-block">
-                        <h4>{user.firstName} {user.lastName}</h4>
-                        <div className="user-predictions-matches">
-                            {jornada.matches.map(match => {
-                                const prediction = userPredictions.find(p => p.matchId === match.id);
+            <div className="results-body">
+                {jornada.matches.map(match => (
+                    <div key={match.id} className="results-match-card">
+                        <div className="match-teams">
+                            <span>{match.teamA}</span>
+                            <span className="match-final-result">{t('vs')}</span>
+                            <span>{match.teamB}</span>
+                        </div>
+                        <ul className="predictions-list">
+                            {players.map(player => {
+                                const prediction = allUserPredictions.find(p => p.playerId === player.id && p.matchId === match.id);
                                 return (
-                                    <div key={match.id} className="user-prediction-item">
-                                        <span>{match.teamA} vs {match.teamB}:</span>
-                                        <span className="tab"></span>
-                                        <span>{prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : t('userPredictions_noPrediction')}</span>
-                                    </div>
+                                    <li key={player.id} className="prediction-item">
+                                        <span className="prediction-player-name">{player.firstName}</span>
+                                        <span className="player-prediction">
+                                            {prediction ? `${prediction.score.teamA} - ${prediction.score.teamB}` : t('userPredictions_noPrediction')}
+                                        </span>
+                                    </li>
                                 );
                             })}
-                        </div>
+                        </ul>
                     </div>
-                );
-            })}
+                ))}
+            </div>
         </div>
     );
 };
