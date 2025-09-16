@@ -230,6 +230,7 @@ export const AppProvider = ({ children }) => {
 
         try {
             await jornadaRef.update({ matches: updatedMatches });
+            window.location.reload();
         } catch (error) {
             console.error('Error updating result: ', error);
             alert("No se pudo guardar el resultado.");
