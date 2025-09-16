@@ -488,6 +488,7 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
     const [tooltip, setTooltip] = useState(null);
 
     const colors = ['#e032ff', '#39e3b1', '#ffc107', '#03a9f4', '#ff5722', '#673ab7'];
+    const JITTER_STRENGTH = 8; // Vertical pixel offset for overlapping points
 
     if (chartData.labels.length < 1) {
         return (
@@ -509,7 +510,12 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
     const getY = (score) => height - padding - (score / yAxisMax) * (height - padding * 2);
 
     const handleMouseOver = (e, data) => {
-        setTooltip({ ...data, x: e.clientX, y: e.clientY });
+        // Adjust tooltip position to be relative to the chart container
+        const chartWrapper = e.currentTarget.closest('.chart-wrapper');
+        if (chartWrapper) {
+            const rect = chartWrapper.getBoundingClientRect();
+            setTooltip({ ...data, x: e.clientX - rect.left + 10, y: e.clientY - rect.top - 10 });
+        }
     };
 
     const handleMouseOut = () => {
@@ -527,29 +533,31 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
                     </div>
                 ))}
             </div>
-            <div className="chart-wrapper">
+            <div className="chart-wrapper" style={{ position: 'relative' }}>
                  {tooltip && (
-                    <div className="chart-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
+                    <div className="chart-tooltip" style={{ position: 'absolute', left: tooltip.x, top: tooltip.y, pointerEvents: 'none' }}>
                         <strong>{tooltip.label}</strong>
                         <div>{t('tooltipJornada')} {tooltip.jornada}</div>
-                        <div>{t('tooltipPoints')} {tooltip.position}</div>
+                        <div>{t('tooltipPoints')} {tooltip.score}</div>
                     </div>
                 )}
                 <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
                      <title id="chart-title">{t('chart_evolution_title')}</title>
+                    {/* FIX 1: Use Math.round() for integer score labels */}
                     {Array.from({ length: 5 }).map((_, i) => {
                         const y = height - padding - (i * (height - padding * 2)) / 4;
                         const score = (i * yAxisMax) / 4;
                         return (
                             <g key={i} className="grid-line">
                                 <line x1={padding} y1={y} x2={width - padding} y2={y} />
-                                <text x={padding - 10} y={y + 5} textAnchor="end">{score}</text>
+                                <text x={padding - 10} y={y + 5} textAnchor="end">{Math.round(score)}</text>
                             </g>
                         )
                     })}
                      {chartData.labels.map((label, i) => (
                          <text key={i} x={getX(i)} y={height - padding + 25} textAnchor="middle">{label}</text>
                      ))}
+                    {/* Draw polylines without jitter */}
                     {chartData.datasets.map((dataset, i) => (
                         <polyline
                             key={dataset.id}
@@ -559,27 +567,55 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
                             points={dataset.data.map((score, j) => `${getX(j)},${getY(score)}`).join(' ')}
                         />
                     ))}
-                     {chartData.datasets.map((dataset, i) =>
-                        dataset.data.map((score, j) => (
-                            <circle
-                                key={`${dataset.id}-${j}`}
-                                cx={getX(j)}
-                                cy={getY(score)}
-                                r="5"
-                                fill={colors[i % colors.length]}
-                                stroke="var(--secondary-bg)"
-                                strokeWidth="2"
-                                onMouseOver={(e) => handleMouseOver(e, { label: dataset.label, jornada: chartData.labels[j], score: score })}
-                                onMouseOut={handleMouseOut}
-                                style={{ cursor: 'pointer' }}
-                            />
-                        ))
-                    )}
+                    {/* FIX 2: Draw circles with jitter to prevent overlap */}
+                    {chartData.labels.map((_, j) => {
+                        const pointsAtJornada = chartData.datasets.map((dataset, i) => ({
+                            score: dataset.data[j],
+                            color: colors[i % colors.length],
+                            dataset,
+                            j,
+                            id: `${dataset.id}-${j}`
+                        }));
+
+                        const occupiedY = {}; // Tracks positions for this specific jornada (column)
+
+                        return pointsAtJornada.map(point => {
+                            if (point.score === undefined) return null; // Don't render if score is missing
+                            
+                            const cx = getX(point.j);
+                            let cy = getY(point.score);
+                            const originalCy = cy;
+
+                            // Check if this Y position is occupied and apply jitter
+                            if (occupiedY[originalCy]) {
+                                cy = cy - JITTER_STRENGTH * occupiedY[originalCy];
+                                occupiedY[originalCy]++;
+                            } else {
+                                occupiedY[originalCy] = 1;
+                            }
+
+                            return (
+                                <circle
+                                    key={point.id}
+                                    cx={cx}
+                                    cy={cy}
+                                    r="5"
+                                    fill={point.color}
+                                    stroke="var(--secondary-bg)"
+                                    strokeWidth="2"
+                                    onMouseOver={(e) => handleMouseOver(e, { label: point.dataset.label, jornada: chartData.labels[point.j], score: point.score })}
+                                    onMouseOut={handleMouseOut}
+                                    style={{ cursor: 'pointer' }}
+                                />
+                            );
+                        });
+                    })}
                 </svg>
             </div>
         </div>
     );
 };
+
 
 const PosicionChart = ({ users, jornadas, predictions }) => {
     const { t } = useAppContext();
