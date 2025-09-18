@@ -13,6 +13,8 @@ import 'firebase/compat/auth';
 console.log('Translations object immediately after import:', translations);
 console.log('Type of translations object immediately after import:', typeof translations);
 import 'firebase/compat/firestore';
+import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+
 
 registerSW({ immediate: true });
 
@@ -541,76 +543,80 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
                         <div>{t('tooltipPoints')} {tooltip.score}</div>
                     </div>
                 )}
-                <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
-                     <title id="chart-title">{t('chart_evolution_title')}</title>
-                    {/* FIX 1: Use Math.round() for integer score labels */}
-                    {Array.from({ length: 5 }).map((_, i) => {
-                        const y = height - padding - (i * (height - padding * 2)) / 4;
-                        const score = (i * yAxisMax) / 4;
-                        return (
-                            <g key={i} className="grid-line">
-                                <line x1={padding} y1={y} x2={width - padding} y2={y} />
-                                <text x={padding - 10} y={y + 5} textAnchor="end">{Math.round(score)}</text>
-                            </g>
-                        )
-                    })}
-                     {chartData.labels.map((label, i) => (
-                         <text key={i} x={getX(i)} y={height - padding + 25} textAnchor="middle">{label}</text>
-                     ))}
-                    {/* Draw polylines without jitter */}
-                    {chartData.datasets.map((dataset, i) => (
-                        <polyline
-                            key={dataset.id}
-                            fill="none"
-                            stroke={colors[i % colors.length]}
-                            strokeWidth="3"
-                            points={dataset.data.map((score, j) => `${getX(j)},${getY(score)}`).join(' ')}
-                        />
-                    ))}
-                    {/* FIX 2: Draw circles with jitter to prevent overlap */}
-                    {chartData.labels.map((_, j) => {
-                        const pointsAtJornada = chartData.datasets.map((dataset, i) => ({
-                            score: dataset.data[j],
-                            color: colors[i % colors.length],
-                            dataset,
-                            j,
-                            id: `${dataset.id}-${j}`
-                        }));
-
-                        const occupiedY = {}; // Tracks positions for this specific jornada (column)
-
-                        return pointsAtJornada.map(point => {
-                            if (point.score === undefined) return null; // Don't render if score is missing
-                            
-                            const cx = getX(point.j);
-                            let cy = getY(point.score);
-                            const originalCy = cy;
-
-                            // Check if this Y position is occupied and apply jitter
-                            if (occupiedY[originalCy]) {
-                                cy = cy - JITTER_STRENGTH * occupiedY[originalCy];
-                                occupiedY[originalCy]++;
-                            } else {
-                                occupiedY[originalCy] = 1;
-                            }
-
-                            return (
-                                <circle
-                                    key={point.id}
-                                    cx={cx}
-                                    cy={cy}
-                                    r="5"
-                                    fill={point.color}
-                                    stroke="var(--secondary-bg)"
-                                    strokeWidth="2"
-                                    onMouseOver={(e) => handleMouseOver(e, { label: point.dataset.label, jornada: chartData.labels[point.j], score: point.score })}
-                                    onMouseOut={handleMouseOut}
-                                    style={{ cursor: 'pointer' }}
+                <TransformWrapper>
+                    <TransformComponent>
+                        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
+                             <title id="chart-title">{t('chart_evolution_title')}</title>
+                            {/* FIX 1: Use Math.round() for integer score labels */}
+                            {Array.from({ length: 5 }).map((_, i) => {
+                                const y = height - padding - (i * (height - padding * 2)) / 4;
+                                const score = (i * yAxisMax) / 4;
+                                return (
+                                    <g key={i} className="grid-line">
+                                        <line x1={padding} y1={y} x2={width - padding} y2={y} />
+                                        <text x={padding - 10} y={y + 5} textAnchor="end">{Math.round(score)}</text>
+                                    </g>
+                                )
+                            })}
+                             {chartData.labels.map((label, i) => (
+                                 <text key={i} x={getX(i)} y={height - padding + 25} textAnchor="middle">{label}</text>
+                             ))}
+                            {/* Draw polylines without jitter */}
+                            {chartData.datasets.map((dataset, i) => (
+                                <polyline
+                                    key={dataset.id}
+                                    fill="none"
+                                    stroke={colors[i % colors.length]}
+                                    strokeWidth="3"
+                                    points={dataset.data.map((score, j) => `${getX(j)},${getY(score)}`).join(' ')}
                                 />
-                            );
-                        });
-                    })}
-                </svg>
+                            ))}
+                            {/* FIX 2: Draw circles with jitter to prevent overlap */}
+                            {chartData.labels.map((_, j) => {
+                                const pointsAtJornada = chartData.datasets.map((dataset, i) => ({
+                                    score: dataset.data[j],
+                                    color: colors[i % colors.length],
+                                    dataset,
+                                    j,
+                                    id: `${dataset.id}-${j}`
+                                }));
+
+                                const occupiedY = {}; // Tracks positions for this specific jornada (column)
+
+                                return pointsAtJornada.map(point => {
+                                    if (point.score === undefined) return null; // Don't render if score is missing
+                                    
+                                    const cx = getX(point.j);
+                                    let cy = getY(point.score);
+                                    const originalCy = cy;
+
+                                    // Check if this Y position is occupied and apply jitter
+                                    if (occupiedY[originalCy]) {
+                                        cy = cy - JITTER_STRENGTH * occupiedY[originalCy];
+                                        occupiedY[originalCy]++;
+                                    } else {
+                                        occupiedY[originalCy] = 1;
+                                    }
+
+                                    return (
+                                        <circle
+                                            key={point.id}
+                                            cx={cx}
+                                            cy={cy}
+                                            r="5"
+                                            fill={point.color}
+                                            stroke="var(--secondary-bg)"
+                                            strokeWidth="2"
+                                            onMouseOver={(e) => handleMouseOver(e, { label: point.dataset.label, jornada: chartData.labels[point.j], score: point.score })}
+                                            onMouseOut={handleMouseOut}
+                                            style={{ cursor: 'pointer' }}
+                                        />
+                                    );
+                                });
+                            })}
+                        </svg>
+                    </TransformComponent>
+                </TransformWrapper>
             </div>
         </div>
     );
@@ -693,48 +699,52 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
                         <div>{t('tooltipPos')} {tooltip.position}</div>
                     </div>
                 )}
-                <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
-                     <title id="chart-title">{t('chart_evolution_title_pos')}</title>
-                     {/* Y-axis labels for positions */}
-                    {Array.from({ length: users.length }).map((_, i) => {
-                        const position = i + 1; // 1st, 2nd, 3rd, etc.
-                        const y = getY(position);
-                        return (
-                            <g key={i} className="grid-line">
-                                <line x1={padding} y1={y} x2={width - padding} y2={y} />
-                                <text x={padding - 10} y={y + 5} textAnchor="end">{`${position}º`}</text>
-                            </g>
-                        )
-                    })}
-                     {chartData.labels.map((label, i) => (
-                         <text key={i} x={getX(i)} y={height - padding + 25} textAnchor="middle">{label}</text>
-                     ))}
-                    {chartData.datasets.map((dataset, i) => (
-                        <polyline
-                            key={dataset.id}
-                            fill="none"
-                            stroke={colors[i % colors.length]}
-                            strokeWidth="3"
-                            points={dataset.data.map((position, j) => `${getX(j)},${getY(position)}`).join(' ')}
-                        />
-                    ))}
-                     {chartData.datasets.map((dataset, i) =>
-                        dataset.data.map((position, j) => (
-                            <circle
-                                key={`${dataset.id}-${j}`}
-                                cx={getX(j)}
-                                cy={getY(position)}
-                                r="5"
-                                fill={colors[i % colors.length]}
-                                stroke="var(--secondary-bg)"
-                                strokeWidth="2"
-                                onMouseOver={(e) => handleMouseOver(e, { label: dataset.label, jornada: chartData.labels[j], position: position })}
-                                onMouseOut={handleMouseOut}
-                                style={{ cursor: 'pointer' }}
-                            />
-                        ))
-                    )}
-                </svg>
+                <TransformWrapper>
+                    <TransformComponent>
+                        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
+                             <title id="chart-title">{t('chart_evolution_title_pos')}</title>
+                             {/* Y-axis labels for positions */}
+                            {Array.from({ length: users.length }).map((_, i) => {
+                                const position = i + 1; // 1st, 2nd, 3rd, etc.
+                                const y = getY(position);
+                                return (
+                                    <g key={i} className="grid-line">
+                                        <line x1={padding} y1={y} x2={width - padding} y2={y} />
+                                        <text x={padding - 10} y={y + 5} textAnchor="end">{`${position}º`}</text>
+                                    </g>
+                                )
+                            })}
+                             {chartData.labels.map((label, i) => (
+                                 <text key={i} x={getX(i)} y={height - padding + 25} textAnchor="middle">{label}</text>
+                             ))}
+                            {chartData.datasets.map((dataset, i) => (
+                                <polyline
+                                    key={dataset.id}
+                                    fill="none"
+                                    stroke={colors[i % colors.length]}
+                                    strokeWidth="3"
+                                    points={dataset.data.map((position, j) => `${getX(j)},${getY(position)}`).join(' ')}
+                                />
+                            ))}
+                             {chartData.datasets.map((dataset, i) =>
+                                dataset.data.map((position, j) => (
+                                    <circle
+                                        key={`${dataset.id}-${j}`}
+                                        cx={getX(j)}
+                                        cy={getY(position)}
+                                        r="5"
+                                        fill={colors[i % colors.length]}
+                                        stroke="var(--secondary-bg)"
+                                        strokeWidth="2"
+                                        onMouseOver={(e) => handleMouseOver(e, { label: dataset.label, jornada: chartData.labels[j], position: position })}
+                                        onMouseOut={handleMouseOut}
+                                        style={{ cursor: 'pointer' }}
+                                    />
+                                ))
+                            )}
+                        </svg>
+                    </TransformComponent>
+                </TransformWrapper>
             </div>
         </div>
     );
