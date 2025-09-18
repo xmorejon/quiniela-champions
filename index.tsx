@@ -10,8 +10,6 @@ import { createRoot } from 'react-dom/client';
 import firebase from 'firebase/compat/app';
 import { translations } from './lib/data.ts';
 import 'firebase/compat/auth'; 
-console.log('Translations object immediately after import:', translations);
-console.log('Type of translations object immediately after import:', typeof translations);
 import 'firebase/compat/firestore';
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 
@@ -502,7 +500,7 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
     }
 
     const width = 700;
-    const height = 400;
+    const height = 700;
     const padding = 60;
     const allScores = chartData.datasets.flatMap(d => d.data);
     const maxScore = Math.max(...allScores, 0);
@@ -543,8 +541,8 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
                         <div>{t('tooltipPoints')} {tooltip.score}</div>
                     </div>
                 )}
-                <TransformWrapper>
-                    <TransformComponent>
+                {/*<TransformWrapper initialScale={1}>
+                     <TransformComponent>*/}
                         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
                              <title id="chart-title">{t('chart_evolution_title')}</title>
                             {/* FIX 1: Use Math.round() for integer score labels */}
@@ -615,13 +613,12 @@ const ClasificacionChart = ({ users, jornadas, predictions }) => {
                                 });
                             })}
                         </svg>
-                    </TransformComponent>
-                </TransformWrapper>
+                   {/* </TransformComponent>
+                </TransformWrapper> */}
             </div>
         </div>
     );
 };
-
 
 const PosicionChart = ({ users, jornadas, predictions }) => {
     const { t } = useAppContext();
@@ -664,9 +661,9 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
 
     const width = 700;
     const height = 400;
-    const padding = 60;
-    // Y-axis max is the number of players + 1 for some padding/visual separation
-    const yAxisMax = users.length + 1; 
+    const padding = 40;
+    // Y-axis max is the number of players
+    const yAxisMax = users.length; 
 
     const getX = (index) => padding + (index / (chartData.labels.length - 1 || 1)) * (width - padding * 2);
     // Invert Y-axis for position (lower number = higher on chart)
@@ -692,59 +689,69 @@ const PosicionChart = ({ users, jornadas, predictions }) => {
                 ))}
             </div>
             <div className="chart-wrapper">
-                 {tooltip && (
+                {tooltip && (
                     <div className="chart-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
                         <strong>{tooltip.label}</strong>
                         <div>{t('tooltipJornada')} {tooltip.jornada}</div>
                         <div>{t('tooltipPos')} {tooltip.position}</div>
                     </div>
                 )}
-                <TransformWrapper>
-                    <TransformComponent>
-                        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
-                             <title id="chart-title">{t('chart_evolution_title_pos')}</title>
-                             {/* Y-axis labels for positions */}
-                            {Array.from({ length: users.length }).map((_, i) => {
-                                const position = i + 1; // 1st, 2nd, 3rd, etc.
-                                const y = getY(position);
-                                return (
-                                    <g key={i} className="grid-line">
-                                        <line x1={padding} y1={y} x2={width - padding} y2={y} />
-                                        <text x={padding - 10} y={y + 5} textAnchor="end">{`${position}º`}</text>
-                                    </g>
-                                )
-                            })}
-                             {chartData.labels.map((label, i) => (
-                                 <text key={i} x={getX(i)} y={height - padding + 25} textAnchor="middle">{label}</text>
-                             ))}
-                            {chartData.datasets.map((dataset, i) => (
-                                <polyline
-                                    key={dataset.id}
-                                    fill="none"
-                                    stroke={colors[i % colors.length]}
-                                    strokeWidth="3"
-                                    points={dataset.data.map((position, j) => `${getX(j)},${getY(position)}`).join(' ')}
-                                />
-                            ))}
-                             {chartData.datasets.map((dataset, i) =>
-                                dataset.data.map((position, j) => (
-                                    <circle
-                                        key={`${dataset.id}-${j}`}
-                                        cx={getX(j)}
-                                        cy={getY(position)}
-                                        r="5"
-                                        fill={colors[i % colors.length]}
-                                        stroke="var(--secondary-bg)"
-                                        strokeWidth="2"
-                                        onMouseOver={(e) => handleMouseOver(e, { label: dataset.label, jornada: chartData.labels[j], position: position })}
-                                        onMouseOut={handleMouseOut}
-                                        style={{ cursor: 'pointer' }}
-                                    />
-                                ))
-                            )}
-                        </svg>
-                    </TransformComponent>
-                </TransformWrapper>
+                <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title">
+                    <title id="chart-title">{t('chart_evolution_title_pos')}</title>
+                    {/* Y-axis labels for positions */}
+                    {Array.from({ length: users.length }).map((_, i) => {
+                        const position = i + 1; // 1st, 2nd, 3rd, etc.
+                        const y = getY(position);
+                        return (
+                            <g key={i} className="grid-line">
+                                <line x1={padding} y1={y} x2={width - padding} y2={y} />
+                                <text x={padding - 10} y={y + 5} textAnchor="end">{`${position}º`}</text>
+                            </g>
+                        )
+                    })}
+                    {chartData.labels.map((label, i) => {
+                        const x = getX(i);
+                        const y = height - padding + 25;
+                        //const y = 0;
+                        return (
+                            <text
+                                key={i}
+                                x={x}
+                                y={y}
+                                textAnchor="middle"
+                                transform={`rotate(0 ${x},${y})`}
+                            >
+                                {label}
+                            </text>
+                        );
+                    })}
+                    {chartData.datasets.map((dataset, i) => (
+                        <polyline
+                            key={dataset.id}
+                            fill="none"
+                            stroke={colors[i % colors.length]}
+                            strokeWidth="3"
+                            points={dataset.data.map((position, j) => `${getX(j)},${getY(position)}`).join(' ')}
+                        />
+                    ))}
+                    {chartData.datasets.map((dataset, i) =>
+                        dataset.data.map((position, j) => (
+                            <circle
+                                key={`${dataset.id}-${j}`}
+                                cx={getX(j)}
+                                cy={getY(position)}
+                                r="5"
+                                fill={colors[i % colors.length]}
+                                stroke="var(--secondary-bg)"
+                                strokeWidth="2"
+                                onMouseOver={(e) => handleMouseOver(e, { label: dataset.label, jornada: chartData.labels[j], position: position })}
+                                onMouseOut={handleMouseOut}
+                                style={{ cursor: 'pointer' }}
+                            />
+                        ))
+                    )}
+                </svg>
+
             </div>
         </div>
     );

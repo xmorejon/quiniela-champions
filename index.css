@@ -1,3 +1,4 @@
+
 :root {
   --primary-bg: #0f102c;
   --secondary-bg: #1e1f48;
@@ -411,28 +412,28 @@ input, select {
 
 .chart-wrapper text {
     fill: var(--text-secondary);
-    font-size: 10px;
+    font-size: 18px;
 }
 
 .chart-legend {
     display: flex;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 1.5rem;
-    margin-bottom: 1.5rem;
+    gap: 0.4rem;
+    margin-bottom: 0.25rem;
 }
 
 .legend-item {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    font-size: 0.9em;
+    font-size: 0.7em;
 }
 
 .legend-color {
-    width: 14px;
-    height: 14px;
-    border-radius: 4px;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
 }
 
 .chart-tooltip {
