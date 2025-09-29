@@ -175,12 +175,16 @@ export const AppProvider = ({ children }) => {
                 alert('¡Registro completado! Has iniciado sesión.');
             }
         } catch (error) {
-             console.error("Registration Error:", error.code);
-             if (error.code === 'auth/email-already-in-use') {
-                alert(t('alerts.emailAlreadyInUse'));
-             } else {
-                alert(t('alerts.registrationError'));
-             }
+            console.error("Registration Error:", error.code);
+            if (error.code === 'auth/email-already-in-use') {
+                alert(t('register_alert_emailExists'));
+            } else if (error.code === 'auth/weak-password'){
+                alert(t('register_alert_weakPassword'));
+            } else if (error.code === 'auth/invalid-email') {
+                alert(t('register_alert_wrongEmail'));
+            } else {
+                alert(t('register_alert_error'));
+            }
         }
     };
 

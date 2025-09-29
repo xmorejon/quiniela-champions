@@ -1,4 +1,3 @@
-// lib/data.ts
 import { useLanguage } from '/home/user/quiniela-champions/src/LanguageContext.tsx';
 
 export type Translations = {
@@ -40,6 +39,8 @@ export const translations: Translations = {
     "register_alert_success": "¡Registre completat! Has iniciat sessió.",
     "login_alert_failed": "Correu electrònic o contrasenya incorrectes.",
     "register_alert_emailExists": "Aquest correu electrònic ja està registrat.",
+    "register_alert_weakPassword": "La contrasenya és massa feble. Si us plau, tria una contrasenya més segura.",
+    "register_alert_wrongEmail": "eMail incorrecte",
     "register_alert_error": "Error al registrar. Si us plau, torna-ho a intentar.",
 
     // Profile
@@ -167,6 +168,8 @@ export const translations: Translations = {
     "register_alert_success": "¡Registro completado! Has iniciado sesión.",
     "login_alert_failed": "Email o contraseña incorrectos.",
     "register_alert_emailExists": "Este email ya está registrado.",
+    "register_alert_weakPassword": "La contraseña es demasiado débil. Por favor, elige una contraseña más segura.",
+    "register_alert_wrongEmail": "eMail incorrecto",
     "register_alert_error": "Error al registrar. Por favor, inténtalo de nuevo.",
 
     // Profile
@@ -295,6 +298,8 @@ export const translations: Translations = {
     "register_alert_success": "Registration complete! You have been logged in.",
     "login_alert_failed": "Incorrect email or password.",
     "register_alert_emailExists": "This email is already registered.",
+    "register_alert_weakPassword": "The password is too weak. Please choose a stronger password.",
+    "register_alert_wrongEmail": "Wrong eMail",
     "register_alert_error": "Error during registration. Please try again.",
 
     // Profile
@@ -394,3 +399,4 @@ export const translations: Translations = {
 };
 
 export type Language = keyof typeof translations;
+""
