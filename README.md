@@ -1,19 +1,24 @@
-# Run and deploy your AI Studio app
+# Quiniela Champions
 
-This contains everything you need to run your app locally.
+A sports betting/prediction app for playing quiniela/champions betting among a group of friends, allowing users to track their position throughout the whole season.
 
-## Run Locally
+## Setup Instructions
 
-**Prerequisites:**  Node.js
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/xmorejon/quiniela-champions.git
+   ```
+2. Navigate to the project directory:
+   ```bash
+   cd quiniela-champions
+   ```
+3. Install dependencies:
+   ```bash
+   npm install
+   ```
+4. Start the application:
+   ```bash
+   npm start
+   ```
 
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
-
-** How to build and deploy:
-
-1. npm run build
-2. firebase deploy
+Enjoy the game!
